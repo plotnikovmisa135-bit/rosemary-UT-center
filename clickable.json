@@ -1,6 +1,5 @@
 {
     "builder": "cmake",
-    "arch": "arm64",
     "framework": "ubuntu-sdk-16.04",
     "qt_version": "5.12",
     "dependencies_host": [
