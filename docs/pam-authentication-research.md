@@ -4,58 +4,39 @@
 
 Reference: https://github.com/mutse/utouch-tweak-tool-old
 
-This is an old Ubuntu Touch QML application (2015-era) with source code for a native Qt/C++ PAM plugin. It is GPL-3.0 licensed. Use it as an architectural reference; do not copy source files wholesale without making the project's licensing compatible.
+This older Ubuntu Touch application demonstrates a QML password dialog backed by a native Qt/C++ PAM plugin. Relevant source files include:
 
-Relevant source files in the reference repository:
+- `plugins/pamauthentication/AuthenticationDialog.qml`
+- `plugins/pamauthentication/AuthenticationService.qml`
+- `plugins/pamauthentication/pamauthentication.cpp` and `.h`
+- `plugins/pamauthentication/CMakeLists.txt` and `qmldir`
+- `app/main.qml`
 
-- `plugins/pamauthentication/AuthenticationDialog.qml`: password-entry dialog and accept/cancel signals.
-- `plugins/pamauthentication/AuthenticationService.qml`: coordinates the dialog and password validation.
-- `plugins/pamauthentication/pamauthentication.cpp/.h`: native Qt object that calls `pam_start()`, `pam_authenticate()`, and `pam_acct_mgmt()`.
-- `plugins/pamauthentication/CMakeLists.txt` and `qmldir`: build and expose the native plugin as a QML module.
-- `app/main.qml`: imports and instantiates the authentication service.
+The native plugin uses the PAM API, including `pam_start()`, `pam_authenticate()`, and `pam_acct_mgmt()`. The plugin is linked against PAM. This is a source-level reference for a Xenial-era QML architecture, not proof that its exact PAM service configuration exists on this device.
 
-The reference project uses Qt Quick / Ubuntu.Components and links its plugin against `libpam`. Its README lists `libpam0g-dev` as a build dependency.
+## Current Rosemary findings
 
-## What this establishes
+- Installed PAM runtime packages include `libpam0g`, `libpam-modules`, and `libpam-runtime`.
+- `/etc/pam.d/ut-tweak-tool` does not exist.
+- `/etc/pam.d/sudo` includes `common-auth`, `common-account`, and `common-session-noninteractive`.
+- `/usr/include/security/pam_appl.h` is absent, so PAM development headers are not currently installed.
+- The old project's service name must not be copied without a matching service policy.
+- PAM credential verification alone does not grant root privileges or authorize system operations.
 
-- A password dialog can be implemented in QML.
-- PAM verification can be exposed to QML through a native Qt/C++ plugin.
-- The old project's chosen service name is `ut-tweak-tool`; its C++ code passes that name to `pam_start()`.
-- The reference source does not itself establish that a matching `/etc/pam.d/ut-tweak-tool` service file exists on this device. We must inspect the device's PAM configuration before choosing our service name.
-- PAM authentication confirms the user's credentials. It does not, by itself, grant root privileges or authorize a particular system operation.
+## Safe design requirements
 
-## Security improvements for Rosemary UT Center
-
-Do not copy the reference project's password-forwarding pattern as-is.
-
-- Never put a password in a command-line argument.
-- Never interpolate a password or action into a shell command.
+- Do not copy the old application's password-forwarding pattern into shell commands.
+- Never put passwords in command-line arguments, logs, or shell strings.
 - Do not expose a generic command runner to QML.
-- If a privileged process is ultimately needed, use a fixed executable and a strict allowlist of actions; pass data through a controlled process interface, not shell text.
-- Clear password buffers as soon as possible and never log credentials.
+- Do not create a new PAM service policy by blindly copying `sudo`.
+- Any privileged backend must expose only fixed, reviewed operations.
 - Require explicit confirmation for reboot and power-off.
-- Prefer the platform's authorization mechanism when it is verified to work; do not assume PAM validation alone is privilege escalation.
+- Keep the UI honest about unavailable operations and errors.
 
-## Power-management note
+## Power-management distinction
 
-The reference project's `QtPowerd` plugin calls the `com.canonical.powerd` D-Bus interface for `requestSysState`, `clearSysState`, `requestDisplayState`, and `clearDisplayState`. These methods manage wake/display state. They are not reboot or shutdown methods and should not be repurposed as such.
+The reference project's QtPowerd component manages wake/display state. It is not a reboot or shutdown API.
 
-## Device checks required before implementation
+## Current status
 
-Run read-only checks on the target Xenial device:
-
-```sh
-echo "===== PAM SERVICE FILES ====="
-ls -la /etc/pam.d
-test -f /etc/pam.d/ut-tweak-tool && cat /etc/pam.d/ut-tweak-tool
-test -f /etc/pam.d/sudo && sed -n '1,100p' /etc/pam.d/sudo
-
-echo "===== PAM DEVELOPMENT FILES ====="
-dpkg -l | grep -E 'libpam0g-dev|qtbase5-dev|qtdeclarative5-dev'
-test -f /usr/include/security/pam_appl.h && echo "PAM headers present" || echo "PAM headers missing"
-
-echo "===== SUDO POLICY ====="
-sudo -l
-```
-
-Do not create a PAM service file or change sudoers until the existing configuration has been reviewed.
+The app remains a UI scaffold. The Lomiri PolicyKit agent package is installed, but its executable aborts in this session because the notification server lacks the dialog capability it expects. The PAM-native plugin is a candidate for authentication UI, but its service policy and secure privilege boundary remain unresolved.
