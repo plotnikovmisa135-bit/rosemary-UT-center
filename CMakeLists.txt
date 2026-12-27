@@ -23,6 +23,19 @@ target_link_libraries(rosemary-ut-center
     Qt5::Quick
 )
 
+# Clickable expects the manifest and hook files in the install root.
+install(FILES
+    manifest.json
+    rosemary-ut-center.desktop
+    rosemary-ut-center.apparmor
+    DESTINATION .
+)
+
+# Keep the executable in Clickable's architecture-specific app PATH.
 install(TARGETS rosemary-ut-center
-    RUNTIME DESTINATION bin
+    RUNTIME DESTINATION lib/$ENV{ARCH_TRIPLET}/bin
+)
+
+install(FILES assets/rosemary-ut-center.svg
+    DESTINATION assets
 )
