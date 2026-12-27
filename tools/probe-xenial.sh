@@ -19,15 +19,7 @@ dpkg-query -W -f='${Package} ${Version}\n' \
     upstart dbus 2>&1
 
 section "APP LAUNCH"
-if command -v ubuntu-app-launch >/dev/null 2>&1; then
-    command -v ubuntu-app-launch
-    echo "Help probing skipped: this version treats --help as an app ID."
-elif command -v lomiri-app-launch >/dev/null 2>&1; then
-    command -v lomiri-app-launch
-    echo "Help probing skipped: this version may treat --help as an app ID."
-else
-    echo "No app-launch CLI found in PATH"
-fi
+echo "CLI help intentionally skipped; this probe does not need it."
 
 section "APPARMOR"
 if command -v aa-status >/dev/null 2>&1; then
