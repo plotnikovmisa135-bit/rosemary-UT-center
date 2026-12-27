@@ -21,10 +21,10 @@ dpkg-query -W -f='${Package} ${Version}\n' \
 section "APP LAUNCH"
 if command -v ubuntu-app-launch >/dev/null 2>&1; then
     command -v ubuntu-app-launch
-    ubuntu-app-launch --help 2>&1 | head -80
+    echo "Help probing skipped: this version treats --help as an app ID."
 elif command -v lomiri-app-launch >/dev/null 2>&1; then
     command -v lomiri-app-launch
-    lomiri-app-launch --help 2>&1 | head -80
+    echo "Help probing skipped: this version may treat --help as an app ID."
 else
     echo "No app-launch CLI found in PATH"
 fi
