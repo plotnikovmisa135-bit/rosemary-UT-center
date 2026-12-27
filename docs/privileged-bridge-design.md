@@ -1,35 +1,38 @@
 # Privileged bridge design
 
-The Click app runs confined and must not be made unconfined just to gain root access.
+The Click app must remain confined. An empty AppArmor policy group list is intentional for the first UI-only build.
 
-## Why a bridge is needed
+## Important distinction: Ubuntu App Launch helpers
 
-The UI needs a small trusted component for operations that ordinary Click apps cannot perform directly. Ubuntu App Launch documents a trusted-helper / untrusted-helper model: a trusted system component launches a helper associated with the Click app's AppArmor identity.
+Ubuntu App Launch's "untrusted helper" mechanism does not grant root access. The helper is launched by a trusted component, but it runs with the AppArmor identity associated with its Click AppID. A trusted helper is part of the system image; a Click app cannot install one as a privileged system daemon.
 
-A normal Click package cannot safely install a root-owned system daemon by itself. The device-side integration therefore needs to be installed separately by the device owner, or provided by the device image.
+Therefore, do not treat `ubuntu-app-launch` as a generic privilege-escalation API, and do not add an unconfined AppArmor profile.
 
-## Fixed API
+## Operations the eventual device-side integration may expose
 
-The bridge should expose only these operations:
+- Read status of the known `fpc-filter` Upstart job.
+- Start or stop only that fixed job.
+- Request reboot.
+- Request power-off.
 
-- `GetFingerprintFilterStatus()`
-- `StartFingerprintFilter()`
-- `StopFingerprintFilter()`
-- `Reboot()`
-- `PowerOff()`
+The app must not submit shell commands, executable paths, service names, or arbitrary arguments.
 
-It must not accept command strings, file paths, shell fragments, or arbitrary service names from the app.
+## Required security properties
 
-## Required checks
+- The privileged component must be installed and maintained as part of the device image or a separately reviewed device-side package.
+- It must authenticate the calling application using a mechanism actually supported by this Xenial image.
+- It must use fixed executable paths and argument arrays; never invoke a shell.
+- It must expose only the fixed operations listed above.
+- It must log requests and return explicit success or failure.
+- Reboot and power-off must require confirmation in the UI.
+- If the bridge is absent or unauthorized, controls remain disabled.
 
-- Authorize only the expected Rosemary UT Center application identity.
-- Use fixed executable paths and argument arrays; never invoke a shell.
-- Restrict filter control to the single known Upstart job: `fpc-filter`.
-- Return explicit success or failure to the UI.
-- Log every requested operation.
-- Keep reboot and power-off behind a confirmation dialog in the app.
-- If the bridge is absent or unauthorized, the UI must leave controls disabled and show that status.
+## Why we are probing the device first
+
+This phone's Ubuntu Touch environment is a legacy Xenial userspace running on a device-specific Android subsystem. We must verify its actual AppArmor, D-Bus, Upstart, and app-launch versions before choosing an IPC mechanism. Modern Ubuntu Touch examples may not apply.
+
+Run the read-only probe in `tools/probe-xenial.sh` and share its output before we implement the privileged component.
 
 ## Current implementation status
 
-The app currently contains only the UI scaffold. No privileged service, D-Bus policy, or system modification is installed by this repository yet.
+The repository contains the UI scaffold and a read-only device probe. No privileged service, D-Bus policy, or system modification is installed by this repository yet.
