@@ -2,7 +2,7 @@
 Name=Rosemary UT Center
 Comment=Device control panel for Ubuntu Touch on rosemary
 Exec=qmlscene $@ Main.qml
-Icon=assets/rosemary-ut-center.png
+Icon=assets/rosemary-ut-center.svg
 Terminal=false
 Type=Application
 X-Ubuntu-Touch=true
