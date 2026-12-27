@@ -1,6 +1,7 @@
 #!/bin/sh
 # Read-only capability probe for the target Ubuntu Touch Xenial device.
 # Run as the phablet user; no root access is required.
+# Revision 3: deliberately never invoke ubuntu-app-launch with --help.
 
 section() {
     printf '\n===== %s =====\n' "$1"
