@@ -1,70 +1,56 @@
 # Next implementation steps
 
-This plan keeps the first install useful without granting the Click app privileged access.
+This plan uses the source-level architecture found in the old Ubuntu Touch Tweak Tool as a reference, while avoiding its unsafe password-forwarding pattern.
 
-## Phase 1 — safe app shell
+## Phase 1 — finish the QML app shell
 
-- Keep the QML app confined.
-- Add a diagnostics page that reads only information available to the app itself.
-- Add a bridge-status indicator that clearly distinguishes "not installed", "unavailable", and "connected".
-- Do not display fake success states or enable power controls without a working bridge.
+- Keep the existing QtQuick / Ubuntu.Components app.
+- Organize the UI into Overview, Fingerprint, Power, and Diagnostics sections.
+- Keep unavailable controls visibly disabled until a working backend exists.
+- Add clear status and error reporting; never display fake success.
 
-## Phase 2 — trusted bridge integration
+## Phase 2 — implement a native PAM QML module
 
-Ubuntu Touch's trusted-helper mechanism is device-image integration, not something a normal Click app can install as root. The bridge must be reviewed and installed as a separate device-side component.
+The reference project `mutse/utouch-tweak-tool-old` demonstrates a QML password dialog backed by a native Qt/C++ plugin linked against `libpam`.
 
-Before writing the service, verify on the actual Xenial image:
+Before implementation, verify:
+- Whether `/etc/pam.d/ut-tweak-tool` exists on this device.
+- Which PAM service definition is appropriate for the logged-in `phablet` account.
+- Whether PAM development headers and the Xenial Qt development packages are available in the build environment.
+- Whether the old QML / Qt module APIs used by the reference are compatible with this device's Qt version.
 
-- Which trusted-helper API and package version are present.
-- The app's actual AppArmor profile name and application ID.
-- The available Upstart job-control interface.
-- The correct shutdown/reboot mechanism supported by this image.
+PAM validation is authentication only; it does not itself grant root privileges.
 
-Do not assume that a modern Ubuntu Touch API exists on this legacy 16.04 image.
+## Phase 3 — fixed privileged operations
 
-## Phase 3 — fingerprint filter
+- Expose only named operations: fingerprint-filter status/start/stop, reboot, and power-off.
+- Never expose arbitrary shell commands, paths, service names, or arguments to QML.
+- Never place passwords in command-line arguments or shell strings.
+- If a privileged process is needed, use a fixed helper and a strict action allowlist.
+- Clear credential buffers promptly and never log passwords.
+- Require confirmation for reboot and power-off.
+
+## Phase 4 — fingerprint filter
 
 - Read the status of the known `fpc-filter` Upstart job.
 - Start or stop only that fixed job.
-- Verify that the event filter remains stable after screen rotation, suspend/resume, and reboot.
-- Keep a manual recovery path in case the filter fails.
+- Verify behavior after suspend/resume and reboot.
+- Keep a terminal recovery path.
 
-## Phase 4 — power controls
+## Phase 5 — power controls
 
-- Add reboot and power-off only after the bridge has passed authorization tests.
-- Require an in-app confirmation.
-- Show a clear error if the system refuses the request.
-- Test on a non-critical session before relying on these controls.
+- Do not confuse powerd's keep-awake/display-state methods with reboot or shutdown.
+- Verify the actual Xenial-supported power operation and authorization path.
+- Add confirmation and explicit result handling.
 
-## Phase 5 — Bluetooth and camera diagnostics
+## Phase 6 — Bluetooth and camera diagnostics
 
-- Gather logs from Ubuntu Touch itself.
-- Report service state and recent relevant errors.
-- Keep diagnostics read-only; do not blindly restart hardware services.
+- Gather logs and service state from Ubuntu Touch itself.
+- Keep diagnostics read-only initially.
+- Avoid blind service restarts.
 
-## Device-side information needed before Phase 2
+## Current status
 
-Run these read-only commands in the Ubuntu Touch terminal and share the output:
+The app is still a UI scaffold. The Lomiri PolicyKit agent package installed, but its executable aborts in this session because the notification server does not provide the dialog capability it expects. Do not make the app depend on that agent yet.
 
-```sh
-echo "=== USER AND APPARMOR ==="
-id
-aa-status 2>&1 | head -60
-
-echo "=== TRUSTED HELPER TOOLS ==="
-command -v ubuntu-app-launch
-ubuntu-app-launch --help 2>&1 | head -80
-
-echo "=== UPSTART ==="
-initctl version 2>&1
-initctl list 2>&1 | grep -E 'fpc-filter|unity8|dbus'
-
-echo "=== DBUS ==="
-ls -l /usr/share/dbus-1/system-services 2>/dev/null | head -40
-ls -l /etc/dbus-1/system.d 2>/dev/null | head -40
-
-echo "=== APPARMOR PROFILE FILES ==="
-ls -l /etc/apparmor.d 2>/dev/null | head -40
-```
-
-These commands do not change the device. Their purpose is to identify the exact interfaces available on this particular Xenial image before we write a service that might not work there.
+The old Tweak Tool source suggests a separate QML + native PAM module as a better candidate for interactive password verification. The target device's PAM service configuration still needs inspection before implementing it.
