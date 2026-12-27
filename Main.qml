@@ -3,7 +3,7 @@ import Ubuntu.Components 1.3
 
 MainView {
     id: root
-    applicationName: "rosemary-ut-center.plotnikovmisa135"
+    applicationName: "com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter"
     automaticOrientation: true
     width: units.gu(45)
     height: units.gu(75)
