@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.5)
+project(rosemary-ut-center LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt5Core REQUIRED)
+find_package(Qt5Gui REQUIRED)
+find_package(Qt5Qml REQUIRED)
+find_package(Qt5Quick REQUIRED)
+
+add_executable(rosemary-ut-center
+    src/main.cpp
+    src/qml.qrc
+)
+
+target_link_libraries(rosemary-ut-center
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Qml
+    Qt5::Quick
+)
+
+install(TARGETS rosemary-ut-center
+    RUNTIME DESTINATION bin
+)
