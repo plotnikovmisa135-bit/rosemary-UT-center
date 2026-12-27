@@ -19,7 +19,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/build" \
             -w /build \
             clickable/ci-16.04-arm64:7.12.0 \
-            clickable build --arch arm64
+            clickable build
 
       - name: Upload Click package
         uses: actions/upload-artifact@v4
