@@ -1,0 +1,29 @@
+name: Build Ubuntu Touch Click
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build arm64 Click package
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/build" \
+            -w /build \
+            clickable/ci-16.04-arm64:7.12.0 \
+            clickable build --arch arm64
+
+      - name: Upload Click package
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosemary-ut-center-arm64
+          path: build/**/*.click
+          if-no-files-found: error
