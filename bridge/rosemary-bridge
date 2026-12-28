@@ -1,20 +1,5 @@
 #!/usr/bin/python3
-"""Rosemary UT Center privileged bridge.
-
-Runs as root (Upstart job) and serves a tiny fixed-action API on a Unix socket
-that lives in the Click app's own data directory, so the confined app can reach
-it without extra AppArmor rules.
-
-Security model
-  * Only the actions in ACTIONS can run. Each one maps to a fixed argv or to
-    fixed /proc writes. No shell, and no paths, names or arguments from the app.
-  * The peer must be the phablet user. When the kernel reports the peer's
-    AppArmor label, it must belong to this Click package.
-  * Nothing here reads, forwards or stores a password. Root access is granted
-    once, by the device owner, when the installer is run with sudo.
-
-Written for Python 3.5 (Ubuntu Touch 16.04): no f-strings.
-"""
+"""Rosemary UT Center privileged bridge for Ubuntu Touch Xenial."""
 
 import argparse
 import json
@@ -30,7 +15,7 @@ import threading
 import time
 
 PACKAGE = "com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter"
-SO_PEERSEC = 31  # not exported by Python's socket module on all versions
+SO_PEERSEC = 31
 MAX_REQUEST = 1024
 CLIENT_TIMEOUT = 5.0
 
@@ -52,7 +37,6 @@ def write_file(path, value):
 
 
 def run_fixed(argv, timeout=15):
-    """Run a fixed argv (never a shell string); return (ok, output)."""
     if OPTS.dry_run:
         log("dry-run: exec {}".format(" ".join(argv)))
         return True, "dry-run"
@@ -64,8 +48,6 @@ def run_fixed(argv, timeout=15):
         return False, str(exc)
     return result.returncode == 0, result.stdout.strip()
 
-
-# --- actions ---------------------------------------------------------------
 
 def action_ping():
     return True, "pong"
@@ -84,7 +66,6 @@ def action_fpc_stop():
 
 
 def action_reboot_standard():
-    """Same as `sudo reboot`. If the command fails fast, say why."""
     if OPTS.dry_run:
         log("dry-run: exec /sbin/reboot")
         return True, "dry-run"
@@ -104,20 +85,39 @@ def action_reboot_standard():
     return True, "reboot command issued"
 
 
+def action_power_off():
+    if OPTS.dry_run:
+        log("dry-run: exec /sbin/poweroff")
+        return True, "dry-run"
+    try:
+        proc = subprocess.Popen(["/sbin/poweroff"], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT,
+                                universal_newlines=True)
+    except OSError as exc:
+        return False, "Could not run /sbin/poweroff: {}".format(exc)
+    try:
+        output, _unused = proc.communicate(timeout=3)
+    except subprocess.TimeoutExpired:
+        return True, "power-off command issued and still running"
+    if proc.returncode != 0:
+        return False, "poweroff exited with {}: {}".format(
+            proc.returncode, output.strip())
+    return True, "power-off command issued"
+
+
 def panic_worker():
-    time.sleep(1.0)  # let the reply reach the app first
+    time.sleep(1.0)
     log("kernel panic reboot: starting")
     try:
         write_file("/proc/sys/kernel/sysrq", "1")
-        # Reboot this many seconds after the panic (0 would hang forever).
         write_file("/proc/sys/kernel/panic", str(OPTS.panic_timeout))
         if not OPTS.dry_run:
             os.sync()
-        write_file("/proc/sysrq-trigger", "s")  # emergency sync
+        write_file("/proc/sysrq-trigger", "s")
         time.sleep(1.0)
-        write_file("/proc/sysrq-trigger", "u")  # remount read-only
+        write_file("/proc/sysrq-trigger", "u")
         time.sleep(1.0)
-        write_file("/proc/sysrq-trigger", "c")  # crash the kernel
+        write_file("/proc/sysrq-trigger", "c")
     except OSError as exc:
         log("kernel panic reboot failed: {}".format(exc))
         PANIC_STARTED.clear()
@@ -138,36 +138,20 @@ ACTIONS = {
     "fpc_stop": action_fpc_stop,
     "reboot_standard": action_reboot_standard,
     "reboot_panic": action_reboot_panic,
+    "power_off": action_power_off,
 }
 
 
-# --- peer authorization ----------------------------------------------------
-
-def peer_label(conn):
-    try:
-        raw = conn.getsockopt(socket.SOL_SOCKET, SO_PEERSEC, 256)
-    except OSError:
-        return None
-    text = raw.split(b"\0", 1)[0].decode("utf-8", "replace").strip()
-    return text or None
-
-
 def check_peer(conn, uid):
-    """Require the phablet UID and the exact installed app executable."""
     cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED,
                            struct.calcsize("3i"))
     peer_pid, peer_uid, _gid = struct.unpack("3i", cred)
     if peer_uid != uid:
         return False, "peer uid {} is not allowed".format(peer_uid)
-
-    # SO_PEERSEC reports "kernel" on this device, so AppArmor profile
-    # matching is not usable. Instead, bind authorization to the exact
-    # package-owned executable path reported by /proc/<pid>/exe.
     try:
         executable = os.readlink("/proc/{}/exe".format(peer_pid))
     except OSError as exc:
         return False, "cannot inspect peer executable: {}".format(exc)
-
     expected_suffix = "/lib/aarch64-linux-gnu/bin/rosemary-ut-center"
     package_marker = "/{}/".format(PACKAGE)
     if (executable.endswith(" (deleted)") or
@@ -176,8 +160,6 @@ def check_peer(conn, uid):
         return False, "peer executable is not the installed Rosemary UT Center binary"
     return True, "verified app executable (pid {})".format(peer_pid)
 
-
-# --- connection handling ---------------------------------------------------
 
 def reply(conn, ok, message):
     payload = json.dumps({"ok": bool(ok), "message": message}) + "\n"
@@ -215,21 +197,17 @@ def handle(conn, uid):
         with ACTION_LOCK:
             ok, message = func()
         reply(conn, ok, message)
-    except OSError as exc:  # includes socket.timeout
+    except OSError as exc:
         log("client error: {}".format(exc))
     finally:
         conn.close()
 
-
-# --- socket setup ----------------------------------------------------------
 
 def default_socket_path(entry):
     return os.path.join(entry.pw_dir, ".local", "share", PACKAGE, "bridge.sock")
 
 
 def prepare_directory(path, entry, wait_for_home):
-    """Make sure the socket's directory exists, is a real directory and is
-    owned by the app user. Symlinks are refused."""
     directory = os.path.dirname(path)
     share = os.path.dirname(directory)
     while wait_for_home and not os.path.isdir(share):
@@ -257,7 +235,6 @@ def open_server(path, entry, wait_for_home):
         server.bind(path)
     finally:
         os.umask(old_umask)
-    # lchown never follows a symlink swapped in after bind().
     os.lchown(path, entry.pw_uid, entry.pw_gid)
     info = os.lstat(path)
     if not stat.S_ISSOCK(info.st_mode) or info.st_uid != entry.pw_uid:
@@ -268,21 +245,14 @@ def open_server(path, entry, wait_for_home):
 
 def main():
     global OPTS
-    parser = argparse.ArgumentParser(
-        description="Rosemary UT Center privileged bridge")
-    parser.add_argument("--user", default="phablet",
-                        help="user whose app may talk to the bridge")
+    parser = argparse.ArgumentParser(description="Rosemary UT Center privileged bridge")
+    parser.add_argument("--user", default="phablet")
     parser.add_argument("--socket", help="socket path (testing only)")
-    parser.add_argument("--panic-timeout", type=int, default=3,
-                        help="seconds before the kernel reboots after a panic")
-    parser.add_argument("--require-confinement", action="store_true",
-                        help="deny peers whose AppArmor label is unavailable")
-    parser.add_argument("--allow-unconfined", action="store_true",
-                        help="testing only: accept unconfined phablet processes")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="log actions instead of performing them")
+    parser.add_argument("--panic-timeout", type=int, default=3)
+    parser.add_argument("--require-confinement", action="store_true")
+    parser.add_argument("--allow-unconfined", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
     OPTS = parser.parse_args()
-
     if os.geteuid() != 0 and not OPTS.dry_run:
         sys.exit("must run as root")
     entry = pwd.getpwnam(OPTS.user)
