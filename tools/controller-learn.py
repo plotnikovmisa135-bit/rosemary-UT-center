@@ -124,7 +124,7 @@ def classify_axis(fd, code, value, baseline):
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else "unassigned"
     if not re.match(r"^[a-z][a-z0-9_]{0,31}$", target):
-        sys.stderr.write("Invalid binding target.\\n")
+        sys.stderr.write("Invalid binding target.\n")
         return 2
     devices = discover()
     if not devices:
