@@ -79,19 +79,42 @@ def classify_axis(fd, code, value):
         center = (minimum + maximum) / 2.0
         span = max(1.0, (maximum - minimum) / 2.0)
         delta = (value - center) / span
-        if abs(delta) < 0.30:
-            return None
-        if code in (16, 17, 18, 19, 20, 21, 22, 23):
-            direction = "positive" if value > 0 else "negative"
-        elif code in (2, 5, 6, 7, 9, 10):
-            direction = "pressed" if value > minimum + (maximum - minimum) * 0.25 else "released"
+        trigger_axis = code in (2, 5, 6, 7, 9, 10)
+        hat_axis = code in (16, 17, 18, 19, 20, 21, 22, 23)
+        if trigger_axis:
+            # Triggers rest at their minimum. Ignore the resting value and
+            # learn only an actual pull, avoiding a false "release" binding.
+            if value <= minimum + (maximum - minimum) * 0.25:
+                return None
+            direction = "pressed"
         else:
-            direction = "positive" if delta > 0 else "negative"
+            if abs(delta) < 0.30:
+                return None
+            if hat_axis:
+                direction = "positive" if value > 0 else "negative"
+            else:
+                direction = "positive" if delta > 0 else "negative"
+        labels = {
+            0: ("left", "right"), 1: ("up", "down"),
+            2: ("left_trigger", "left_trigger"),
+            3: ("left", "right"), 4: ("up", "down"),
+            5: ("right_trigger", "right_trigger"),
+            9: ("right_trigger", "right_trigger"),
+            10: ("left_trigger", "left_trigger"),
+            16: ("left", "right"), 17: ("up", "down"),
+            18: ("left", "right"), 19: ("up", "down"),
+            20: ("left", "right"), 21: ("up", "down"),
+            22: ("left", "right"), 23: ("up", "down")
+        }
+        if code in labels:
+            if trigger_axis:
+                direction = labels[code][0]
+            else:
+                direction = labels[code][1] if direction == "positive" else labels[code][0]
         return {"kind": "axis", "code": code, "control": axis_name,
                 "direction": direction, "value": value,
                 "normalized": round(max(-1.0, min(1.0, delta)), 3)}
-    return {"kind": "axis", "code": code, "control": axis_name,
-            "direction": "changed", "value": value}
+    return None
 
 def main():
     devices = discover()
