@@ -65,44 +65,33 @@ def action_fpc_stop():
     return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
 
 
-def action_reboot_standard():
+def launch_shutdown(argv, label):
+    """Ask Upstart's shutdown utility to perform a normal system transition."""
     if OPTS.dry_run:
-        log("dry-run: exec /sbin/reboot")
+        log("dry-run: exec {}".format(" ".join(argv)))
         return True, "dry-run"
     try:
-        proc = subprocess.Popen(["/sbin/reboot"], stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT,
-                                universal_newlines=True)
+        # shutdown TIME=now remains in the foreground while the transition
+        # proceeds, so do not wait for it from the bridge request thread.
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL,
+                         close_fds=True)
     except OSError as exc:
-        return False, "Could not run /sbin/reboot: {}".format(exc)
-    try:
-        output, _unused = proc.communicate(timeout=3)
-    except subprocess.TimeoutExpired:
-        return True, "reboot command issued and still running"
-    if proc.returncode != 0:
-        return False, "reboot exited with {}: {}".format(
-            proc.returncode, output.strip())
-    return True, "reboot command issued"
+        log("{} launch failed: {}".format(label, exc))
+        return False, "Could not start {}: {}".format(label, exc)
+    log("{} command launched: {}".format(label, " ".join(argv)))
+    return True, "{} requested".format(label)
+
+
+def action_reboot_standard():
+    return launch_shutdown(["/sbin/shutdown", "-r", "now"],
+                           "normal reboot")
 
 
 def action_power_off():
-    if OPTS.dry_run:
-        log("dry-run: exec /sbin/poweroff")
-        return True, "dry-run"
-    try:
-        proc = subprocess.Popen(["/sbin/poweroff"], stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT,
-                                universal_newlines=True)
-    except OSError as exc:
-        return False, "Could not run /sbin/poweroff: {}".format(exc)
-    try:
-        output, _unused = proc.communicate(timeout=3)
-    except subprocess.TimeoutExpired:
-        return True, "power-off command issued and still running"
-    if proc.returncode != 0:
-        return False, "poweroff exited with {}: {}".format(
-            proc.returncode, output.strip())
-    return True, "power-off command issued"
+    return launch_shutdown(["/sbin/shutdown", "-P", "now"],
+                           "power off")
 
 
 def panic_worker():
