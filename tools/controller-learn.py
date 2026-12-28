@@ -7,6 +7,7 @@ permissions, load modules, or create virtual input events.
 import glob
 import json
 import os
+import re
 import select
 import struct
 import sys
@@ -121,6 +122,10 @@ def classify_axis(fd, code, value, baseline):
             "normalized": round(max(-1.0, min(1.0, normalized)), 3)}
 
 def main():
+    target = sys.argv[1] if len(sys.argv) > 1 else "unassigned"
+    if not re.match(r"^[a-z][a-z0-9_]{0,31}$", target):
+        sys.stderr.write("Invalid binding target.\\n")
+        return 2
     devices = discover()
     if not devices:
         sys.stderr.write("No USB gamepad-like input devices found.\n")
@@ -167,6 +172,7 @@ def main():
                     if baseline:
                         result = classify_axis(fd, code, value, baseline)
                 if result:
+                    result["target"] = target
                     result["device"] = device["name"]
                     result["vendor"] = device["vendor"]
                     result["product"] = device["product"]
