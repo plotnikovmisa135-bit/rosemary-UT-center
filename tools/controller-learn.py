@@ -71,50 +71,54 @@ def axis_info(fd, code):
     except IOError:
         return None
 
-def classify_axis(fd, code, value):
+def classify_axis(fd, code, value, baseline):
     info = axis_info(fd, code)
     axis_name = ABS_NAMES.get(code, "ABS_{}".format(code))
-    if info:
-        _current, minimum, maximum, _fuzz, _flat, _resolution = info
-        center = (minimum + maximum) / 2.0
-        span = max(1.0, (maximum - minimum) / 2.0)
-        delta = (value - center) / span
-        trigger_axis = code in (2, 5, 6, 7, 9, 10)
-        hat_axis = code in (16, 17, 18, 19, 20, 21, 22, 23)
+    if not info:
+        return None
+    _current, minimum, maximum, _fuzz, _flat, _resolution = info
+    center = (minimum + maximum) / 2.0
+    half_range = max(1.0, (maximum - minimum) / 2.0)
+    delta = (value - center) / half_range
+    # ABS_Z/ABS_RZ are sticks on some pads and triggers on others. Determine
+    # their role from the idle value sampled when the learner starts.
+    trigger_axis = code in (6, 7, 9, 10)
+    if code in (2, 5):
+        idle, _lo, _hi = baseline
+        trigger_axis = (idle <= minimum + (maximum - minimum) * 0.20 or
+                        idle >= maximum - (maximum - minimum) * 0.20)
+    if trigger_axis:
+        idle, _lo, _hi = baseline
+        if abs(value - idle) < (maximum - minimum) * 0.25:
+            return None
+        direction = "pressed"
+        normalized = (value - idle) / max(1.0, maximum - minimum)
+    else:
+        if abs(delta) < 0.30:
+            return None
+        direction = "positive" if delta > 0 else "negative"
+        normalized = max(-1.0, min(1.0, delta))
+    labels = {
+        0: ("left", "right"), 1: ("up", "down"),
+        2: ("left_trigger", "left_trigger"),
+        3: ("left", "right"), 4: ("up", "down"),
+        5: ("right_trigger", "right_trigger"),
+        6: ("throttle", "throttle"), 7: ("rudder", "rudder"),
+        9: ("right_trigger", "right_trigger"),
+        10: ("left_trigger", "left_trigger"),
+        16: ("left", "right"), 17: ("up", "down"),
+        18: ("left", "right"), 19: ("up", "down"),
+        20: ("left", "right"), 21: ("up", "down"),
+        22: ("left", "right"), 23: ("up", "down")
+    }
+    if code in labels:
         if trigger_axis:
-            # Triggers rest at their minimum. Ignore the resting value and
-            # learn only an actual pull, avoiding a false "release" binding.
-            if value <= minimum + (maximum - minimum) * 0.25:
-                return None
-            direction = "pressed"
+            direction = labels[code][0]
         else:
-            if abs(delta) < 0.30:
-                return None
-            if hat_axis:
-                direction = "positive" if value > 0 else "negative"
-            else:
-                direction = "positive" if delta > 0 else "negative"
-        labels = {
-            0: ("left", "right"), 1: ("up", "down"),
-            2: ("left_trigger", "left_trigger"),
-            3: ("left", "right"), 4: ("up", "down"),
-            5: ("right_trigger", "right_trigger"),
-            9: ("right_trigger", "right_trigger"),
-            10: ("left_trigger", "left_trigger"),
-            16: ("left", "right"), 17: ("up", "down"),
-            18: ("left", "right"), 19: ("up", "down"),
-            20: ("left", "right"), 21: ("up", "down"),
-            22: ("left", "right"), 23: ("up", "down")
-        }
-        if code in labels:
-            if trigger_axis:
-                direction = labels[code][0]
-            else:
-                direction = labels[code][1] if direction == "positive" else labels[code][0]
-        return {"kind": "axis", "code": code, "control": axis_name,
-                "direction": direction, "value": value,
-                "normalized": round(max(-1.0, min(1.0, delta)), 3)}
-    return None
+            direction = labels[code][1] if direction == "positive" else labels[code][0]
+    return {"kind": "axis", "code": code, "control": axis_name,
+            "direction": direction, "value": value,
+            "normalized": round(max(-1.0, min(1.0, normalized)), 3)}
 
 def main():
     devices = discover()
@@ -127,6 +131,12 @@ def main():
             try:
                 fd = os.open(device["path"], os.O_RDONLY | os.O_NONBLOCK)
                 device["fd"] = fd
+                device["axis_baselines"] = {}
+                for axis_code in range(24):
+                    info = axis_info(fd, axis_code)
+                    if info:
+                        _cur, low, high, _fuzz, _flat, _res = info
+                        device["axis_baselines"][axis_code] = (_cur, low, high)
                 opened.append(device)
             except OSError as exc:
                 sys.stderr.write("{}: {}\n".format(device["path"], exc))
@@ -153,7 +163,9 @@ def main():
                               "control": KEY_NAMES.get(code, "KEY_{}".format(code)),
                               "direction": "pressed"}
                 elif event_type == EV_ABS:
-                    result = classify_axis(fd, code, value)
+                    baseline = device["axis_baselines"].get(code)
+                    if baseline:
+                        result = classify_axis(fd, code, value, baseline)
                 if result:
                     result["device"] = device["name"]
                     result["vendor"] = device["vendor"]
