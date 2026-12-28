@@ -9,10 +9,10 @@ control's identity as the binding.
 
 ## Input identity
 
-A binding is identified by the physical input, not by an event node number:
+Profiles are kept separately for each controller identity. A binding is identified by the physical input, not by an event node number:
 
 - USB vendor/product ID when available;
-- controller name;
+- controller name (combined with VID:PID to select its saved profile);
 - Linux event type and code;
 - direction for signed axes and hats.
 
@@ -30,7 +30,7 @@ The node number can change after unplugging/replugging or rebooting.
 - Trigger axes are treated as analog controls; their digital key event must not
   also be bound automatically, preventing duplicate activation.
 - The capture operation ends after one recognized physical control.
-- The initial learner is read-only: it does not grab the physical device,
+- The learner is read-only: it does not grab the physical device,
   change permissions, or emit virtual events.
 
 ## Runtime modes
@@ -49,7 +49,7 @@ mode only after it has been tested.
 1. Complete cross-device learning and verify event identities on the Xbox 360
    and GameSir X5 Lite.
 2. Add a profile format with action-to-control bindings and safe import/export.
-3. Add a QML learn button beside each action and persist profiles in app data.
+3. Add a QML learn button beside each action and persist profiles in app data. (Implemented: profiles are keyed by USB VID:PID and controller name.)
 4. Implement virtual output through /dev/uinput in the privileged bridge,
    with fixed supported event types and no arbitrary shell command interface.
 5. Add analog stick deadzone/sensitivity settings and optional right-stick mouse
