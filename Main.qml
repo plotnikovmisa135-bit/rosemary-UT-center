@@ -36,7 +36,7 @@ MainView {
         var binding = profile ? profile[actionId] : null
         if (!binding)
             return i18n.tr("Not assigned")
-        return binding.control + " · " + binding.direction
+        return binding.display || (binding.control + " " + binding.direction)
     }
 
     Component.onCompleted: {
