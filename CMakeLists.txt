@@ -54,3 +54,9 @@ install(PROGRAMS
 install(FILES bridge/rosemary-bridge.conf
     DESTINATION bridge
 )
+
+# Read-only controller learning prototype, shipped for manual testing.
+install(PROGRAMS
+    tools/controller-learn.py
+    DESTINATION share/rosemary-ut-center/tools
+)
