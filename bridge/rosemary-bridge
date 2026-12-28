@@ -1,0 +1,302 @@
+#!/usr/bin/python3
+"""Rosemary UT Center privileged bridge.
+
+Runs as root (Upstart job) and serves a tiny fixed-action API on a Unix socket
+that lives in the Click app's own data directory, so the confined app can reach
+it without extra AppArmor rules.
+
+Security model
+  * Only the actions in ACTIONS can run. Each one maps to a fixed argv or to
+    fixed /proc writes. No shell, and no paths, names or arguments from the app.
+  * The peer must be the phablet user. When the kernel reports the peer's
+    AppArmor label, it must belong to this Click package.
+  * Nothing here reads, forwards or stores a password. Root access is granted
+    once, by the device owner, when the installer is run with sudo.
+
+Written for Python 3.5 (Ubuntu Touch 16.04): no f-strings.
+"""
+
+import argparse
+import json
+import os
+import pwd
+import signal
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+PACKAGE = "com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter"
+SO_PEERSEC = 31  # not exported by Python's socket module on all versions
+MAX_REQUEST = 1024
+CLIENT_TIMEOUT = 5.0
+
+OPTS = None
+ACTION_LOCK = threading.Lock()
+PANIC_STARTED = threading.Event()
+
+
+def log(message):
+    print("rosemary-bridge: " + message, flush=True)
+
+
+def write_file(path, value):
+    if OPTS.dry_run:
+        log("dry-run: write {!r} to {}".format(value, path))
+        return
+    with open(path, "w") as handle:
+        handle.write(value)
+
+
+def run_fixed(argv, timeout=15):
+    """Run a fixed argv (never a shell string); return (ok, output)."""
+    if OPTS.dry_run:
+        log("dry-run: exec {}".format(" ".join(argv)))
+        return True, "dry-run"
+    try:
+        result = subprocess.run(argv, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=timeout,
+                                universal_newlines=True)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
+    return result.returncode == 0, result.stdout.strip()
+
+
+# --- actions ---------------------------------------------------------------
+
+def action_ping():
+    return True, "pong"
+
+
+def action_fpc_status():
+    return run_fixed(["/sbin/initctl", "status", "fpc-filter"])
+
+
+def action_fpc_start():
+    return run_fixed(["/sbin/initctl", "start", "fpc-filter"])
+
+
+def action_fpc_stop():
+    return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
+
+
+def action_reboot_standard():
+    """Same as `sudo reboot`. If the command fails fast, say why."""
+    if OPTS.dry_run:
+        log("dry-run: exec /sbin/reboot")
+        return True, "dry-run"
+    try:
+        proc = subprocess.Popen(["/sbin/reboot"], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT,
+                                universal_newlines=True)
+    except OSError as exc:
+        return False, "Could not run /sbin/reboot: {}".format(exc)
+    try:
+        output, _unused = proc.communicate(timeout=3)
+    except subprocess.TimeoutExpired:
+        return True, "reboot command issued and still running"
+    if proc.returncode != 0:
+        return False, "reboot exited with {}: {}".format(
+            proc.returncode, output.strip())
+    return True, "reboot command issued"
+
+
+def panic_worker():
+    time.sleep(1.0)  # let the reply reach the app first
+    log("kernel panic reboot: starting")
+    try:
+        write_file("/proc/sys/kernel/sysrq", "1")
+        # Reboot this many seconds after the panic (0 would hang forever).
+        write_file("/proc/sys/kernel/panic", str(OPTS.panic_timeout))
+        if not OPTS.dry_run:
+            os.sync()
+        write_file("/proc/sysrq-trigger", "s")  # emergency sync
+        time.sleep(1.0)
+        write_file("/proc/sysrq-trigger", "u")  # remount read-only
+        time.sleep(1.0)
+        write_file("/proc/sysrq-trigger", "c")  # crash the kernel
+    except OSError as exc:
+        log("kernel panic reboot failed: {}".format(exc))
+        PANIC_STARTED.clear()
+
+
+def action_reboot_panic():
+    if PANIC_STARTED.is_set():
+        return False, "A kernel panic reboot is already in progress"
+    PANIC_STARTED.set()
+    threading.Thread(target=panic_worker, daemon=True).start()
+    return True, "Kernel panic requested; the device should restart in a few seconds"
+
+
+ACTIONS = {
+    "ping": action_ping,
+    "fpc_status": action_fpc_status,
+    "fpc_start": action_fpc_start,
+    "fpc_stop": action_fpc_stop,
+    "reboot_standard": action_reboot_standard,
+    "reboot_panic": action_reboot_panic,
+}
+
+
+# --- peer authorization ----------------------------------------------------
+
+def peer_label(conn):
+    try:
+        raw = conn.getsockopt(socket.SOL_SOCKET, SO_PEERSEC, 256)
+    except OSError:
+        return None
+    text = raw.split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+    return text or None
+
+
+def check_peer(conn, uid):
+    """Return (allowed, detail)."""
+    cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED,
+                           struct.calcsize("3i"))
+    _pid, peer_uid, _gid = struct.unpack("3i", cred)
+    if peer_uid != uid:
+        return False, "peer uid {} is not allowed".format(peer_uid)
+    label = peer_label(conn)
+    if label is None:
+        if OPTS.require_confinement:
+            return False, "peer AppArmor label unavailable"
+        return True, "uid check only (kernel gave no AppArmor label)"
+    profile = label.split(" ")[0]
+    if profile.startswith(PACKAGE + "_"):
+        return True, profile
+    if profile == "unconfined" and OPTS.allow_unconfined:
+        return True, "unconfined (allowed by --allow-unconfined)"
+    return False, "peer profile {!r} is not this app".format(profile)
+
+
+# --- connection handling ---------------------------------------------------
+
+def reply(conn, ok, message):
+    payload = json.dumps({"ok": bool(ok), "message": message}) + "\n"
+    try:
+        conn.sendall(payload.encode("utf-8"))
+    except OSError:
+        pass
+
+
+def handle(conn, uid):
+    try:
+        conn.settimeout(CLIENT_TIMEOUT)
+        allowed, detail = check_peer(conn, uid)
+        if not allowed:
+            log("denied: " + detail)
+            reply(conn, False, "Not authorized")
+            return
+        data = b""
+        while b"\n" not in data and len(data) < MAX_REQUEST:
+            chunk = conn.recv(256)
+            if not chunk:
+                break
+            data += chunk
+        line = data.split(b"\n", 1)[0]
+        try:
+            name = json.loads(line.decode("utf-8"))["action"]
+        except (ValueError, KeyError, TypeError):
+            reply(conn, False, "Malformed request")
+            return
+        func = ACTIONS.get(name) if isinstance(name, str) else None
+        if func is None:
+            reply(conn, False, "Unknown action")
+            return
+        log("action {} ({})".format(name, detail))
+        with ACTION_LOCK:
+            ok, message = func()
+        reply(conn, ok, message)
+    except OSError as exc:  # includes socket.timeout
+        log("client error: {}".format(exc))
+    finally:
+        conn.close()
+
+
+# --- socket setup ----------------------------------------------------------
+
+def default_socket_path(entry):
+    return os.path.join(entry.pw_dir, ".local", "share", PACKAGE, "bridge.sock")
+
+
+def prepare_directory(path, entry, wait_for_home):
+    """Make sure the socket's directory exists, is a real directory and is
+    owned by the app user. Symlinks are refused."""
+    directory = os.path.dirname(path)
+    share = os.path.dirname(directory)
+    while wait_for_home and not os.path.isdir(share):
+        log("waiting for {}".format(share))
+        time.sleep(5)
+    if os.path.lexists(directory):
+        info = os.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != entry.pw_uid:
+            sys.exit("refusing {}: not a directory owned by {}".format(
+                directory, entry.pw_name))
+    else:
+        os.mkdir(directory, 0o700)
+        os.lchown(directory, entry.pw_uid, entry.pw_gid)
+
+
+def open_server(path, entry, wait_for_home):
+    prepare_directory(path, entry, wait_for_home)
+    if os.path.lexists(path):
+        if not stat.S_ISSOCK(os.lstat(path).st_mode):
+            sys.exit("refusing to replace non-socket {}".format(path))
+        os.unlink(path)
+    old_umask = os.umask(0o177)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        server.bind(path)
+    finally:
+        os.umask(old_umask)
+    # lchown never follows a symlink swapped in after bind().
+    os.lchown(path, entry.pw_uid, entry.pw_gid)
+    info = os.lstat(path)
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != entry.pw_uid:
+        sys.exit("socket path changed during setup")
+    server.listen(4)
+    return server
+
+
+def main():
+    global OPTS
+    parser = argparse.ArgumentParser(
+        description="Rosemary UT Center privileged bridge")
+    parser.add_argument("--user", default="phablet",
+                        help="user whose app may talk to the bridge")
+    parser.add_argument("--socket", help="socket path (testing only)")
+    parser.add_argument("--panic-timeout", type=int, default=3,
+                        help="seconds before the kernel reboots after a panic")
+    parser.add_argument("--require-confinement", action="store_true",
+                        help="deny peers whose AppArmor label is unavailable")
+    parser.add_argument("--allow-unconfined", action="store_true",
+                        help="testing only: accept unconfined phablet processes")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="log actions instead of performing them")
+    OPTS = parser.parse_args()
+
+    if os.geteuid() != 0 and not OPTS.dry_run:
+        sys.exit("must run as root")
+    entry = pwd.getpwnam(OPTS.user)
+    path = OPTS.socket or default_socket_path(entry)
+    server = open_server(path, entry, wait_for_home=not OPTS.socket)
+    signal.signal(signal.SIGTERM, lambda _signum, _frame: sys.exit(0))
+    log("listening on {} (dry-run={})".format(path, OPTS.dry_run))
+    try:
+        while True:
+            conn, _addr = server.accept()
+            threading.Thread(target=handle, args=(conn, entry.pw_uid),
+                             daemon=True).start()
+    finally:
+        server.close()
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    main()

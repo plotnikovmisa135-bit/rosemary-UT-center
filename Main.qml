@@ -1,5 +1,6 @@
 import QtQuick 2.4
 import Ubuntu.Components 1.3
+import Ubuntu.Components.Popups 1.3
 
 MainView {
     id: root
@@ -7,6 +8,59 @@ MainView {
     automaticOrientation: true
     width: units.gu(45)
     height: units.gu(75)
+
+    Component.onCompleted: bridge.checkBridge()
+
+    Connections {
+        target: bridge
+        onActionFinished: {
+            if (action.indexOf("reboot") === 0) {
+                rebootResult.text = ok ? i18n.tr("Reboot requested: %1").arg(message)
+                                       : i18n.tr("Reboot failed: %1").arg(message)
+                rebootResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                rebootResult.visible = true
+            }
+        }
+    }
+
+    Component {
+        id: rebootDialog
+
+        Dialog {
+            id: rebootDialogItem
+            title: i18n.tr("Reboot")
+            text: i18n.tr("Choose how to restart the phone.")
+
+            Button {
+                text: i18n.tr("Standard reboot (sudo reboot)")
+                onClicked: {
+                    bridge.rebootStandard()
+                    PopupUtils.close(rebootDialogItem)
+                }
+            }
+
+            Button {
+                text: i18n.tr("Force reboot (kernel panic)")
+                color: UbuntuColors.red
+                onClicked: {
+                    bridge.rebootPanic()
+                    PopupUtils.close(rebootDialogItem)
+                }
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                fontSize: "small"
+                text: i18n.tr("Force reboot crashes the kernel on purpose. Use it only if the standard reboot does nothing. Unsaved data may be lost.")
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                onClicked: PopupUtils.close(rebootDialogItem)
+            }
+        }
+    }
 
     Page {
         title: i18n.tr("Rosemary UT Center")
@@ -73,8 +127,9 @@ MainView {
                 }
 
                 Button {
-                    text: i18n.tr("Reboot unavailable")
-                    enabled: false
+                    text: i18n.tr("Reboot…")
+                    enabled: bridge.bridgeAvailable
+                    onClicked: PopupUtils.open(rebootDialog)
                     width: parent.width
                 }
 
@@ -82,6 +137,13 @@ MainView {
                     text: i18n.tr("Power off unavailable")
                     enabled: false
                     width: parent.width
+                }
+
+                Label {
+                    id: rebootResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
                 }
 
                 Label {
@@ -96,15 +158,23 @@ MainView {
                 }
 
                 Label {
-                    text: i18n.tr("Bridge status: not installed")
-                    color: UbuntuColors.orange
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: bridge.bridgeStatus
+                    color: bridge.bridgeAvailable ? UbuntuColors.green : UbuntuColors.orange
+                }
+
+                Button {
+                    text: i18n.tr("Recheck bridge")
+                    width: parent.width
+                    onClicked: bridge.checkBridge()
                 }
 
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.1 · UI scaffold only. No system actions are currently performed.")
+                    text: i18n.tr("Version 0.2 · Reboot is the only system action so far. The rest is UI scaffold.")
                 }
             }
         }

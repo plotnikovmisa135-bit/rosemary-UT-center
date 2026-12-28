@@ -48,4 +48,4 @@ The old Tweak Tool's QtPowerd plugin manages system/display wake locks. Its D-Bu
 
 ## Current implementation status
 
-The repository still contains a UI-only scaffold and read-only probe. No privileged bridge or system service has been installed by this project.
+The repository now ships a privileged bridge (`bridge/`) that the device owner installs once with `bridge/install-bridge.sh`. It replaces the PAM-password route: authorization is the one-time root install, a fixed action allowlist, a uid check and, where the kernel provides it, an AppArmor-label check. Standard and kernel-panic reboot are wired to the UI; the fingerprint-filter actions exist in the bridge but are not wired to the UI yet.

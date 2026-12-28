@@ -2,12 +2,18 @@
 #include <QQmlError>
 #include <QQuickView>
 #include <QDebug>
+#include <QQmlContext>
+
+#include "bridgeclient.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
 
+    BridgeClient bridge;
+
     QQuickView view;
+    view.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setSource(QUrl(QStringLiteral("qrc:/Main.qml")));
 

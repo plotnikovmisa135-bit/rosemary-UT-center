@@ -10,9 +10,12 @@ find_package(Qt5Core REQUIRED)
 find_package(Qt5Gui REQUIRED)
 find_package(Qt5Qml REQUIRED)
 find_package(Qt5Quick REQUIRED)
+find_package(Qt5Network REQUIRED)
 
 add_executable(rosemary-ut-center
     src/main.cpp
+    src/bridgeclient.cpp
+    src/bridgeclient.h
     src/qml.qrc
 )
 
@@ -21,6 +24,7 @@ target_link_libraries(rosemary-ut-center
     Qt5::Gui
     Qt5::Qml
     Qt5::Quick
+    Qt5::Network
 )
 
 # Clickable expects the manifest and hook files in the install root.
@@ -38,4 +42,15 @@ install(TARGETS rosemary-ut-center
 
 install(FILES assets/rosemary-ut-center.svg
     DESTINATION assets
+)
+
+# Privileged bridge: shipped inside the package and installed once by the
+# device owner with bridge/install-bridge.sh (see README).
+install(PROGRAMS
+    bridge/install-bridge.sh
+    bridge/rosemary-bridge
+    DESTINATION bridge
+)
+install(FILES bridge/rosemary-bridge.conf
+    DESTINATION bridge
 )
