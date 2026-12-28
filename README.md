@@ -66,7 +66,8 @@ virtual keyboard/mouse events yet.
 
 Run it from the phone's terminal:
 
-    /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/current/share/rosemary-ut-center/tools/controller-learn.py
+    LEARNER="$(find /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter -type f -name controller-learn.py -print -quit)"
+    [ -n "$LEARNER" ] && "$LEARNER"
 
 Select a control to bind in the future UI, run the learner, then press that
 control. Ctrl+C cancels. The resulting event identity uses device metadata and
