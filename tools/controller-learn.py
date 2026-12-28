@@ -24,12 +24,14 @@ ABS_NAMES = {
     18: "ABS_HAT1X", 19: "ABS_HAT1Y", 20: "ABS_HAT2X",
     21: "ABS_HAT2Y", 22: "ABS_HAT3X", 23: "ABS_HAT3Y"
 }
+# Friendly Xbox-style labels for the Xbox 360 and GameSir X5 Lite.
 KEY_NAMES = {
-    304: "BTN_SOUTH", 305: "BTN_EAST", 306: "BTN_C",
-    307: "BTN_NORTH", 308: "BTN_WEST", 309: "BTN_Z",
-    310: "BTN_TL", 311: "BTN_TR", 312: "BTN_TL2",
-    313: "BTN_TR2", 314: "BTN_SELECT", 315: "BTN_START",
-    316: "BTN_MODE", 317: "BTN_THUMBL", 318: "BTN_THUMBR"
+    304: "A", 305: "B", 306: "C",
+    307: "Y", 308: "X", 309: "Z",
+    310: "LB", 311: "RB", 312: "LT",
+    313: "RT", 314: "View / Back", 315: "Menu / Start",
+    316: "Guide", 317: "L3 (Left Stick Click)",
+    318: "R3 (Right Stick Click)"
 }
 EVENT_FORMAT = struct.Struct("llHHi")
 ABS_FORMAT = struct.Struct("iiiiii")
@@ -99,26 +101,34 @@ def classify_axis(fd, code, value, baseline):
             return None
         direction = "positive" if delta > 0 else "negative"
         normalized = max(-1.0, min(1.0, delta))
-    labels = {
-        0: ("left", "right"), 1: ("up", "down"),
-        2: ("left_trigger", "left_trigger"),
-        3: ("left", "right"), 4: ("up", "down"),
-        5: ("right_trigger", "right_trigger"),
-        6: ("throttle", "throttle"), 7: ("rudder", "rudder"),
-        9: ("right_trigger", "right_trigger"),
-        10: ("left_trigger", "left_trigger"),
-        16: ("left", "right"), 17: ("up", "down"),
-        18: ("left", "right"), 19: ("up", "down"),
-        20: ("left", "right"), 21: ("up", "down"),
-        22: ("left", "right"), 23: ("up", "down")
-    }
-    if code in labels:
-        if trigger_axis:
-            direction = labels[code][0]
+    if trigger_axis:
+        if code in (2, 10):
+            friendly = "LT"
+        elif code in (5, 9):
+            friendly = "RT"
         else:
-            direction = labels[code][1] if direction == "positive" else labels[code][0]
-    return {"kind": "axis", "code": code, "control": axis_name,
-            "direction": direction, "value": value,
+            friendly = axis_name.replace("ABS_", "").replace("_", " ").title()
+        direction = "Pressed"
+    elif code in (16, 17, 18, 19, 20, 21, 22, 23):
+        friendly = "D-pad"
+        if code % 2 == 0:
+            direction = "Right" if direction == "positive" else "Left"
+        else:
+            direction = "Down" if direction == "positive" else "Up"
+    else:
+        stick_names = {
+            0: "Left Stick", 1: "Left Stick",
+            2: "Right Stick", 3: "Right Stick",
+            4: "Right Stick", 5: "Right Stick"
+        }
+        friendly = stick_names.get(code, axis_name.replace("ABS_", "").replace("_", " ").title())
+        if code in (0, 2, 3):
+            direction = "Right" if direction == "positive" else "Left"
+        elif code in (1, 4, 5):
+            direction = "Down" if direction == "positive" else "Up"
+    display = friendly if direction == "Pressed" else friendly + " " + direction
+    return {"kind": "axis", "code": code, "control": friendly,
+            "direction": direction, "display": display, "value": value,
             "normalized": round(max(-1.0, min(1.0, normalized)), 3)}
 
 def main():
@@ -179,9 +189,10 @@ def main():
                     if code == 313 and any(
                             axis in device["trigger_axes"] for axis in (5, 9)):
                         continue
+                    button_name = KEY_NAMES.get(code, "Button {}".format(code))
                     result = {"kind": "button", "code": code,
-                              "control": KEY_NAMES.get(code, "KEY_{}".format(code)),
-                              "direction": "pressed"}
+                              "control": button_name,
+                              "direction": "Pressed", "display": button_name}
                 elif event_type == EV_ABS:
                     baseline = device["axis_baselines"].get(code)
                     if baseline:
