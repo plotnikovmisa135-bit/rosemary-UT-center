@@ -2,11 +2,10 @@
 
 A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (rosemary).
 
-## Planned features
+## Features and planned work
 
-- Show device and Ubuntu Touch information.
-- Check and control the existing fingerprint keyboard-event filter.
-- Provide controlled reboot and power-off actions.
+- Check and start/stop the existing fingerprint keyboard-event filter.
+- Standard reboot, explicit emergency kernel-panic reboot, and power-off through a restricted privileged bridge.
 - Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
 - Detect and map USB game controllers (initial test devices: Xbox 360 wired controller and GameSir X5 Lite). Bluetooth controllers are out of scope.
 
@@ -24,46 +23,35 @@ The repository includes a GitHub Actions workflow at `.github/workflows/build.ym
 
 The resulting `.click` package is uploaded as the workflow artifact `rosemary-ut-center-arm64`.
 
-The phone itself is not used as a compiler. The native executable is built in the CI environment and packaged for installation on the device.
-
 ## Project structure
 
 - `Main.qml` — Ubuntu.Components interface.
 - `src/main.cpp` — native Qt application entry point.
-- `src/qml.qrc` — embeds the QML entry point.
-- `CMakeLists.txt` — native Qt build definition.
-- `clickable.json` — Clickable build configuration.
-- `tools/probe-xenial.sh` — read-only target-device environment probe.
-- `tools/probe-usb-controllers.sh` — read-only USB controller/input/uinput capability probe; run it with the controllers connected.
 - `src/bridgeclient.cpp` / `.h` — QML-facing client for the privileged bridge.
-- `bridge/` — the root helper, its Upstart job and the one-time installer.
-
-## Repository status
-
-The project now has a native Qt application shell and an initial CI build workflow. The reboot controls work through a small root helper (the bridge) that the device owner installs once; see [Privileged bridge](#privileged-bridge). The other privileged controls remain disabled. The app itself never installs anything or runs root commands.
+- `bridge/` — root helper, Upstart job and one-time installer.
+- `tools/probe-xenial.sh` — read-only target-device environment probe.
+- `tools/probe-usb-controllers.sh` — read-only USB controller/input/uinput capability probe.
 
 ## Security model
 
-The Click app stays confined. It must not run arbitrary root commands or use an unconfined AppArmor profile.
+The Click app stays confined. It does not execute arbitrary root commands and does not receive or store a password. The root bridge accepts only a fixed action name, checks the peer UID and verifies the exact installed app executable before dispatching an action. Do not weaken these checks or replace them with a general command interface.
 
-Ubuntu App Launch's untrusted-helper mechanism does not itself grant privilege: the helper runs under the Click AppID's AppArmor confinement. Any privileged device integration must be installed and reviewed separately for this device.
-
-The bridge does not use passwords: root access is granted once, by the device owner, when the installer is run with sudo. No password forwarding or arbitrary command execution is implemented.
+The bridge is installed once by the device owner with sudo. Its actions are limited to the operations listed below.
 
 ## Privileged bridge
 
-`bridge/rosemary-bridge` is a small Python 3 root helper started by an Upstart job. It listens on a Unix socket inside the app's own data directory (`~/.local/share/<package>/bridge.sock`), so the confined app can reach it without extra AppArmor rules. It accepts only these fixed actions:
+The bridge runs as a Python 3 Upstart service and listens on a Unix socket in the app user's data directory. Supported actions:
 
 - `ping`
-- `reboot_standard` — runs `/sbin/reboot`, the same as `sudo reboot`; if the command fails quickly, its output is shown in the app.
-- `reboot_panic` — syncs, remounts read-only, sets a 3 second reboot-after-panic timeout, then triggers a kernel panic through sysrq.
-- `fpc_status`, `fpc_start`, `fpc_stop` — the `fpc-filter` Upstart job only (not wired to the UI yet).
+- `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.
+- `reboot_standard` — runs `/sbin/reboot`.
+- `reboot_panic` — syncs, remounts read-only, then triggers a kernel panic with a configured reboot timeout. This is destructive and may lose unsaved data.
+- `power_off` — runs `/sbin/poweroff`.
 
-It checks that the peer is the `phablet` user and, when the kernel reports it, that the peer's AppArmor profile belongs to this package.
+Power-off and reboot require explicit confirmation in the UI. Fingerprint controls only manage the existing job; they do not create or edit its script.
 
-Install it once from a terminal on the phone (it asks for your sudo password; the app never sees it). This locates the installed script without assuming a fixed Click package path:
+After installing a new app package, update the root bridge too, because Click package updates do not replace the separately installed helper:
 
-    SCRIPT=$(find /opt/click.ubuntu.com -path '*/current/bridge/install-bridge.sh' -type f -print -quit)
-    [ -n "$SCRIPT" ] && sudo sh "$SCRIPT"
+    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.2/bridge/install-bridge.sh
 
-Remove it with the same command plus `--uninstall`. Logs are in `/var/log/upstart/rosemary-bridge.log`.
+The app never sees the sudo password. Bridge logs are in `/var/log/upstart/rosemary-bridge.log`.
