@@ -61,3 +61,12 @@ tools/controller-learn.py is a standalone, read-only capture prototype for
 Xenial Python 3. It detects USB gamepad-like devices by sysfs metadata and
 prints one captured control as JSON. It is not yet connected to the app UI and
 does not create or save a binding.
+
+
+## Friendly control labels
+
+The learner stores both the raw Linux event code and a display label. For the
+Xbox 360 and GameSir X5 Lite, the UI uses familiar labels such as A/B/X/Y,
+LB/RB, LT/RT, View/Back, Menu/Start, Guide, L3/R3, D-pad directions, and
+Left/Right Stick directions. Raw event codes remain in the profile so the
+friendly label never replaces the actual input identity.
