@@ -20,8 +20,12 @@ public:
     QString bridgeStatus() const { return m_status; }
 
     Q_INVOKABLE void checkBridge();
+    Q_INVOKABLE void fingerprintStatus();
+    Q_INVOKABLE void fingerprintStart();
+    Q_INVOKABLE void fingerprintStop();
     Q_INVOKABLE void rebootStandard();
     Q_INVOKABLE void rebootPanic();
+    Q_INVOKABLE void powerOff();
 
 signals:
     void bridgeStatusChanged();
