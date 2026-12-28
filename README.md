@@ -50,26 +50,24 @@ The bridge runs as a Python 3 Upstart service and listens on a Unix socket in th
 
 Power-off and reboot require explicit confirmation in the UI. Fingerprint controls only manage the existing job; they do not create or edit its script.
 
-After installing a new app package, update the root bridge too, because Click package updates do not replace the separately installed helper:
+After installing version 0.3, update the root bridge from the installed package:
 
-    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.2/bridge/install-bridge.sh
+    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.3/bridge/install-bridge.sh
 
 The app never sees the sudo password. Bridge logs are in `/var/log/upstart/rosemary-bridge.log`.
 
-## Controller mapping prototype
+## Controller mapping
 
-The first learner is included in the installed package at
-`share/rosemary-ut-center/tools/controller-learn.py`. It discovers USB
-gamepad-like event devices at runtime and reports the first deliberate button,
-hat, stick, or trigger input as JSON. It does not grab the device or create
-virtual keyboard/mouse events yet.
+The app now has a learn-by-press interface. Choose an action (Move up, Jump,
+Attack, and so on), press Learn, then press the physical control or move the
+stick direction. The learner identifies the controller from USB/sysfs metadata
+and stores the event type, code, and direction in app settings. It never saves
+the unstable eventN device path.
 
-Run it from the phone's terminal:
+Center both sticks and release triggers before starting a capture. When a
+controller reports both an analog trigger axis and a digital trigger key event,
+the learner prefers the analog axis.
 
-    LEARNER="$(find /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter -type f -name controller-learn.py -print -quit)"
-    [ -n "$LEARNER" ] && "$LEARNER"
-
-Select a control to bind in the future UI, run the learner, then press that
-control. Ctrl+C cancels. The resulting event identity uses device metadata and
-Linux event type/code/direction; it does not save the unstable eventN node.
-See `docs/controller-mapping-design.md` for the staged implementation plan.
+This version learns and stores bindings only. It does not yet translate them
+into virtual keyboard/mouse events; that is the next implementation stage.
+See `docs/controller-mapping-design.md` for the design and safety boundaries.
