@@ -169,9 +169,9 @@ def check_peer(conn, uid):
         return False, "cannot inspect peer executable: {}".format(exc)
 
     expected_suffix = "/lib/aarch64-linux-gnu/bin/rosemary-ut-center"
-    package_root = "/opt/click.ubuntu.com/{}/".format(PACKAGE)
+    package_marker = "/{}/".format(PACKAGE)
     if (executable.endswith(" (deleted)") or
-            not executable.startswith(package_root) or
+            package_marker not in executable or
             not executable.endswith(expected_suffix)):
         return False, "peer executable is not the installed Rosemary UT Center binary"
     return True, "verified app executable (pid {})".format(peer_pid)
