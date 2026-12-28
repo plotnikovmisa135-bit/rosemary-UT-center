@@ -16,6 +16,8 @@ add_executable(rosemary-ut-center
     src/main.cpp
     src/bridgeclient.cpp
     src/bridgeclient.h
+    src/controllerlearner.cpp
+    src/controllerlearner.h
     src/qml.qrc
 )
 
