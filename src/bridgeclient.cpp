@@ -29,6 +29,21 @@ void BridgeClient::checkBridge()
     sendAction(QStringLiteral("ping"), false);
 }
 
+void BridgeClient::fingerprintStatus()
+{
+    sendAction(QStringLiteral("fpc_status"), false);
+}
+
+void BridgeClient::fingerprintStart()
+{
+    sendAction(QStringLiteral("fpc_start"), false);
+}
+
+void BridgeClient::fingerprintStop()
+{
+    sendAction(QStringLiteral("fpc_stop"), false);
+}
+
 void BridgeClient::rebootStandard()
 {
     sendAction(QStringLiteral("reboot_standard"), true);
@@ -37,6 +52,11 @@ void BridgeClient::rebootStandard()
 void BridgeClient::rebootPanic()
 {
     sendAction(QStringLiteral("reboot_panic"), true);
+}
+
+void BridgeClient::powerOff()
+{
+    sendAction(QStringLiteral("power_off"), true);
 }
 
 void BridgeClient::setStatus(bool available, const QString &status)
@@ -55,7 +75,6 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
     timeout->setSingleShot(true);
     QSharedPointer<bool> finished(new bool(false));
 
-    // Runs exactly once per request, whichever event comes first.
     auto finish = [this, socket, action, finished](bool ok, const QString &message) {
         if (*finished)
             return;
@@ -99,7 +118,7 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
         if (consumeReply())
             return;
         if (disconnectMeansSuccess) {
-            finish(true, QStringLiteral("The bridge closed the connection; the device may already be restarting."));
+            finish(true, QStringLiteral("The bridge closed the connection; the device may already be restarting or shutting down."));
         } else {
             finish(false, QStringLiteral("The bridge closed the connection without replying."));
         }
@@ -110,7 +129,7 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
             socket, [finish](QLocalSocket::LocalSocketError error) {
         switch (error) {
         case QLocalSocket::PeerClosedError:
-            return; // the disconnected handler decides what this means
+            return;
         case QLocalSocket::ServerNotFoundError:
         case QLocalSocket::ConnectionRefusedError:
             finish(false, QStringLiteral("The privileged bridge is not running. Install it first (see the README)."));
