@@ -5,15 +5,18 @@
 #include <QQmlContext>
 
 #include "bridgeclient.h"
+#include "controllerlearner.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
 
     BridgeClient bridge;
+    ControllerLearner controllerLearner;
 
     QQuickView view;
     view.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
+    view.rootContext()->setContextProperty(QStringLiteral("controllerLearner"), &controllerLearner);
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setSource(QUrl(QStringLiteral("qrc:/Main.qml")));
 
