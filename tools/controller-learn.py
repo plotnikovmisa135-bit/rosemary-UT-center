@@ -27,9 +27,9 @@ ABS_NAMES = {
 KEY_NAMES = {
     304: "BTN_SOUTH", 305: "BTN_EAST", 306: "BTN_C",
     307: "BTN_NORTH", 308: "BTN_WEST", 309: "BTN_Z",
-    310: "BTN_TL", 311: "BTN_TR", 312: "BTN_SELECT",
-    313: "BTN_START", 314: "BTN_MODE", 315: "BTN_THUMBL",
-    316: "BTN_THUMBR", 317: "BTN_THUMBR", 318: "BTN_TRIGGER_HAPPY1"
+    310: "BTN_TL", 311: "BTN_TR", 312: "BTN_TL2",
+    313: "BTN_TR2", 314: "BTN_SELECT", 315: "BTN_START",
+    316: "BTN_MODE", 317: "BTN_THUMBL", 318: "BTN_THUMBR"
 }
 EVENT_FORMAT = struct.Struct("llHHi")
 ABS_FORMAT = struct.Struct("iiiiii")
@@ -164,6 +164,11 @@ def main():
                 device = fd_to_device[fd]
                 result = None
                 if event_type == EV_KEY and value == 1:
+                    # Prefer the analog axis when a trigger reports both an
+                    # EV_KEY trigger code and an EV_ABS trigger value.
+                    if code in (312, 313) and any(
+                            axis in device["axis_baselines"] for axis in (2, 5, 9, 10)):
+                        continue
                     result = {"kind": "button", "code": code,
                               "control": KEY_NAMES.get(code, "KEY_{}".format(code)),
                               "direction": "pressed"}
