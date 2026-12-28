@@ -226,7 +226,7 @@ MainView {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: i18n.tr("Select an action, press Learn, then press the physical controller button or move the stick in the direction you want to assign.")
+                    text: i18n.tr("Center the sticks and release the triggers. Select an action, press Learn, then press the controller button or move the stick direction you want to assign.")
                 }
 
                 Repeater {
@@ -333,7 +333,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.4 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
                 }
             }
         }
