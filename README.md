@@ -34,6 +34,7 @@ The phone itself is not used as a compiler. The native executable is built in th
 - `CMakeLists.txt` — native Qt build definition.
 - `clickable.json` — Clickable build configuration.
 - `tools/probe-xenial.sh` — read-only target-device environment probe.
+- `tools/probe-usb-controllers.sh` — read-only USB controller/input/uinput capability probe; run it with the controllers connected.
 - `src/bridgeclient.cpp` / `.h` — QML-facing client for the privileged bridge.
 - `bridge/` — the root helper, its Upstart job and the one-time installer.
 
