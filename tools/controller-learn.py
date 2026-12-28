@@ -137,11 +137,18 @@ def main():
                 fd = os.open(device["path"], os.O_RDONLY | os.O_NONBLOCK)
                 device["fd"] = fd
                 device["axis_baselines"] = {}
+                device["trigger_axes"] = set()
                 for axis_code in range(24):
                     info = axis_info(fd, axis_code)
                     if info:
                         _cur, low, high, _fuzz, _flat, _res = info
                         device["axis_baselines"][axis_code] = (_cur, low, high)
+                        if axis_code in (6, 7, 9, 10):
+                            device["trigger_axes"].add(axis_code)
+                        elif axis_code in (2, 5) and (
+                                _cur <= low + (high - low) * 0.20 or
+                                _cur >= high - (high - low) * 0.20):
+                            device["trigger_axes"].add(axis_code)
                 opened.append(device)
             except OSError as exc:
                 sys.stderr.write("{}: {}\n".format(device["path"], exc))
@@ -166,8 +173,11 @@ def main():
                 if event_type == EV_KEY and value == 1:
                     # Prefer the analog axis when a trigger reports both an
                     # EV_KEY trigger code and an EV_ABS trigger value.
-                    if code in (312, 313) and any(
-                            axis in device["axis_baselines"] for axis in (2, 5, 9, 10)):
+                    if code == 312 and any(
+                            axis in device["trigger_axes"] for axis in (2, 10)):
+                        continue
+                    if code == 313 and any(
+                            axis in device["trigger_axes"] for axis in (5, 9)):
                         continue
                     result = {"kind": "button", "code": code,
                               "control": KEY_NAMES.get(code, "KEY_{}".format(code)),
