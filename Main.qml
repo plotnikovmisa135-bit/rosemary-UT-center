@@ -1,6 +1,7 @@
 import QtQuick 2.4
 import Ubuntu.Components 1.3
 import Ubuntu.Components.Popups 1.3
+import Qt.labs.settings 1.0
 
 MainView {
     id: root
@@ -9,7 +10,40 @@ MainView {
     width: units.gu(45)
     height: units.gu(75)
 
-    Component.onCompleted: bridge.checkBridge()
+    property var controllerActions: [
+        { "id": "move_up", "label": i18n.tr("Move up") },
+        { "id": "move_down", "label": i18n.tr("Move down") },
+        { "id": "move_left", "label": i18n.tr("Move left") },
+        { "id": "move_right", "label": i18n.tr("Move right") },
+        { "id": "jump", "label": i18n.tr("Jump") },
+        { "id": "interact", "label": i18n.tr("Interact") },
+        { "id": "attack", "label": i18n.tr("Attack") },
+        { "id": "inventory", "label": i18n.tr("Inventory") },
+        { "id": "pause", "label": i18n.tr("Pause") },
+        { "id": "use_item", "label": i18n.tr("Use item") }
+    ]
+    property var learnedBindings: ({})
+
+    Settings {
+        id: controllerSettings
+        property string bindingsJson: "{}"
+    }
+
+    function bindingSummary(actionId) {
+        var binding = learnedBindings[actionId]
+        if (!binding)
+            return i18n.tr("Not assigned")
+        return binding.device + " · " + binding.control + " · " + binding.direction
+    }
+
+    Component.onCompleted: {
+        try {
+            learnedBindings = JSON.parse(controllerSettings.bindingsJson)
+        } catch (error) {
+            learnedBindings = ({})
+        }
+        bridge.checkBridge()
+    }
 
     Connections {
         target: bridge
@@ -92,6 +126,21 @@ MainView {
         }
     }
 
+    Connections {
+        target: controllerLearner
+        onLearningFinished: {
+            if (ok) {
+                var captured = JSON.parse(resultJson)
+                var updated = ({})
+                for (var key in root.learnedBindings)
+                    updated[key] = root.learnedBindings[key]
+                updated[target] = captured
+                root.learnedBindings = updated
+                controllerSettings.bindingsJson = JSON.stringify(updated)
+            }
+        }
+    }
+
     Page {
         title: i18n.tr("Rosemary UT Center")
 
@@ -170,6 +219,67 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Controller mapping")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Select an action, press Learn, then press the physical controller button or move the stick in the direction you want to assign.")
+                }
+
+                Repeater {
+                    model: root.controllerActions
+
+                    delegate: Column {
+                        width: contentColumn.width
+                        spacing: units.gu(0.5)
+
+                        Row {
+                            width: parent.width
+                            spacing: units.gu(1)
+
+                            Label {
+                                width: parent.width - learnButton.width - units.gu(1)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.label
+                            }
+
+                            Button {
+                                id: learnButton
+                                text: i18n.tr("Learn")
+                                enabled: !controllerLearner.learning
+                                onClicked: controllerLearner.learn(modelData.id)
+                            }
+                        }
+
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            fontSize: "small"
+                            color: UbuntuColors.silk
+                            text: root.bindingSummary(modelData.id)
+                        }
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: controllerLearner.status
+                    color: controllerLearner.learning ? UbuntuColors.orange : UbuntuColors.green
+                }
+
+                Button {
+                    text: i18n.tr("Cancel learning")
+                    visible: controllerLearner.learning
+                    color: UbuntuColors.red
+                    width: parent.width
+                    onClicked: controllerLearner.cancel()
+                }
+
+                Label {
                     text: i18n.tr("Power")
                     fontSize: "large"
                 }
@@ -223,7 +333,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Fingerprint controls and power-off use the restricted system bridge.")
+                    text: i18n.tr("Version 0.4 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
                 }
             }
         }
