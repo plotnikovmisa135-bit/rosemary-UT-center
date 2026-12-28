@@ -1,9 +1,8 @@
 #!/bin/sh
 # Installs (or removes) the Rosemary UT Center privileged bridge.
-# Run once, as root, from a terminal on the phone:
-#
-#   sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/current/bridge/install-bridge.sh
-#   sudo sh .../install-bridge.sh --uninstall
+# Run this script as root from the directory where the Click package installed it:
+#   sudo sh ./install-bridge.sh
+#   sudo sh ./install-bridge.sh --uninstall
 #
 # This is the only time root is needed. The app never sees your password.
 set -eu
