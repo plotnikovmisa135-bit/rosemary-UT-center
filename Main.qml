@@ -22,25 +22,30 @@ MainView {
         { "id": "pause", "label": i18n.tr("Pause") },
         { "id": "use_item", "label": i18n.tr("Use item") }
     ]
-    property var learnedBindings: ({})
+    property var controllerProfiles: ({})
+    property string activeProfileKey: ""
 
     Settings {
         id: controllerSettings
-        property string bindingsJson: "{}"
+        property string profilesJson: "{}"
+        property string lastProfileKey: ""
     }
 
     function bindingSummary(actionId) {
-        var binding = learnedBindings[actionId]
+        var profile = controllerProfiles[activeProfileKey]
+        var binding = profile ? profile[actionId] : null
         if (!binding)
             return i18n.tr("Not assigned")
-        return binding.device + " · " + binding.control + " · " + binding.direction
+        return binding.control + " · " + binding.direction
     }
 
     Component.onCompleted: {
         try {
-            learnedBindings = JSON.parse(controllerSettings.bindingsJson)
+            controllerProfiles = JSON.parse(controllerSettings.profilesJson)
+            activeProfileKey = controllerSettings.lastProfileKey
         } catch (error) {
-            learnedBindings = ({})
+            controllerProfiles = ({})
+            activeProfileKey = ""
         }
         bridge.checkBridge()
     }
@@ -131,12 +136,21 @@ MainView {
         onLearningFinished: {
             if (ok) {
                 var captured = JSON.parse(resultJson)
-                var updated = ({})
-                for (var key in root.learnedBindings)
-                    updated[key] = root.learnedBindings[key]
-                updated[actionId] = captured
-                root.learnedBindings = updated
-                controllerSettings.bindingsJson = JSON.stringify(updated)
+                var profileKey = captured.vendor + ":" + captured.product + ":" + captured.device
+                var profiles = ({})
+                for (var key in root.controllerProfiles)
+                    profiles[key] = root.controllerProfiles[key]
+                var profile = ({})
+                if (profiles[profileKey]) {
+                    for (var action in profiles[profileKey])
+                        profile[action] = profiles[profileKey][action]
+                }
+                profile[actionId] = captured
+                profiles[profileKey] = profile
+                root.controllerProfiles = profiles
+                root.activeProfileKey = profileKey
+                controllerSettings.profilesJson = JSON.stringify(profiles)
+                controllerSettings.lastProfileKey = profileKey
             }
         }
     }
@@ -227,6 +241,15 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     text: i18n.tr("Center the sticks and release the triggers. Select an action, press Learn, then press the controller button or move the stick direction you want to assign.")
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: UbuntuColors.orange
+                    text: root.activeProfileKey.length > 0
+                          ? i18n.tr("Profile: %1").arg(root.activeProfileKey)
+                          : i18n.tr("No controller profile selected yet.")
                 }
 
                 Repeater {
