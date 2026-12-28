@@ -1,0 +1,153 @@
+#!/usr/bin/python3
+"""Learn one controller control from a physical input (read-only evdev probe).
+
+Ubuntu Touch Xenial / Python 3 compatible. Does not grab devices, change
+permissions, load modules, or create virtual input events.
+"""
+import glob
+import json
+import os
+import select
+import struct
+import sys
+import time
+import fcntl
+
+EV_KEY = 1
+EV_ABS = 3
+ABS_NAMES = {
+    0: "ABS_X", 1: "ABS_Y", 2: "ABS_Z", 3: "ABS_RX",
+    4: "ABS_RY", 5: "ABS_RZ", 6: "ABS_THROTTLE",
+    7: "ABS_RUDDER", 8: "ABS_WHEEL", 9: "ABS_GAS",
+    10: "ABS_BRAKE", 16: "ABS_HAT0X", 17: "ABS_HAT0Y",
+    18: "ABS_HAT1X", 19: "ABS_HAT1Y", 20: "ABS_HAT2X",
+    21: "ABS_HAT2Y", 22: "ABS_HAT3X", 23: "ABS_HAT3Y"
+}
+KEY_NAMES = {
+    304: "BTN_SOUTH", 305: "BTN_EAST", 306: "BTN_C",
+    307: "BTN_NORTH", 308: "BTN_WEST", 309: "BTN_Z",
+    310: "BTN_TL", 311: "BTN_TR", 312: "BTN_SELECT",
+    313: "BTN_START", 314: "BTN_MODE", 315: "BTN_THUMBL",
+    316: "BTN_THUMBR", 317: "BTN_THUMBR", 318: "BTN_TRIGGER_HAPPY1"
+}
+EVENT_FORMAT = struct.Struct("llHHi")
+ABS_FORMAT = struct.Struct("iiiiii")
+IOC_READ = 2
+ABS_IOCTL_BASE = (IOC_READ << 30) | (ABS_FORMAT.size << 16) | (ord("E") << 8) | 0x40
+
+def read_text(path):
+    try:
+        with open(path, "r") as handle:
+            return handle.read().strip()
+    except (IOError, OSError):
+        return ""
+
+def discover():
+    found = []
+    for sys_path in sorted(glob.glob("/sys/class/input/event*")):
+        node = "/dev/input/" + os.path.basename(sys_path)
+        name = read_text(os.path.join(sys_path, "device", "name"))
+        if not name or not os.path.exists(node):
+            continue
+        base = os.path.join(sys_path, "device")
+        vendor = read_text(os.path.join(base, "id", "vendor"))
+        product = read_text(os.path.join(base, "id", "product"))
+        bustype = read_text(os.path.join(base, "id", "bustype"))
+        lowered = name.lower()
+        looks_like_pad = any(word in lowered for word in
+                             ("gamepad", "game sir", "gamesir", "x-box",
+                              "xbox", "controller", "joystick", "pad"))
+        if bustype == "0003" and looks_like_pad:
+            found.append({"path": node, "name": name,
+                          "vendor": vendor, "product": product})
+    return found
+
+def axis_info(fd, code):
+    request = ABS_IOCTL_BASE + code
+    buffer = bytearray(ABS_FORMAT.size)
+    try:
+        fcntl.ioctl(fd, request, buffer, True)
+        return ABS_FORMAT.unpack(buffer)
+    except IOError:
+        return None
+
+def classify_axis(fd, code, value):
+    info = axis_info(fd, code)
+    axis_name = ABS_NAMES.get(code, "ABS_{}".format(code))
+    if info:
+        _current, minimum, maximum, _fuzz, _flat, _resolution = info
+        center = (minimum + maximum) / 2.0
+        span = max(1.0, (maximum - minimum) / 2.0)
+        delta = (value - center) / span
+        if abs(delta) < 0.30:
+            return None
+        if code in (16, 17, 18, 19, 20, 21, 22, 23):
+            direction = "positive" if value > 0 else "negative"
+        elif code in (2, 5, 6, 7, 9, 10):
+            direction = "pressed" if value > minimum + (maximum - minimum) * 0.25 else "released"
+        else:
+            direction = "positive" if delta > 0 else "negative"
+        return {"kind": "axis", "code": code, "control": axis_name,
+                "direction": direction, "value": value,
+                "normalized": round(max(-1.0, min(1.0, delta)), 3)}
+    return {"kind": "axis", "code": code, "control": axis_name,
+            "direction": "changed", "value": value}
+
+def main():
+    devices = discover()
+    if not devices:
+        sys.stderr.write("No USB gamepad-like input devices found.\n")
+        return 2
+    opened = []
+    try:
+        for device in devices:
+            try:
+                fd = os.open(device["path"], os.O_RDONLY | os.O_NONBLOCK)
+                device["fd"] = fd
+                opened.append(device)
+            except OSError as exc:
+                sys.stderr.write("{}: {}\n".format(device["path"], exc))
+        if not opened:
+            sys.stderr.write("Could not open any detected controller event node. Check android_input group membership.\n")
+            return 3
+        sys.stdout.write("Detected controllers:\n")
+        for device in opened:
+            sys.stdout.write("  {name} [{vendor}:{product}] {path}\n".format(**device))
+        sys.stdout.write("\nPress the control you want to bind. Axis movement must cross a 30% threshold. Ctrl+C cancels.\n")
+        sys.stdout.flush()
+        fd_to_device = dict((item["fd"], item) for item in opened)
+        while True:
+            ready, _write, _error = select.select(list(fd_to_device.keys()), [], [], 1.0)
+            for fd in ready:
+                data = os.read(fd, EVENT_FORMAT.size)
+                if len(data) != EVENT_FORMAT.size:
+                    continue
+                _sec, _usec, event_type, code, value = EVENT_FORMAT.unpack(data)
+                device = fd_to_device[fd]
+                result = None
+                if event_type == EV_KEY and value == 1:
+                    result = {"kind": "button", "code": code,
+                              "control": KEY_NAMES.get(code, "KEY_{}".format(code)),
+                              "direction": "pressed"}
+                elif event_type == EV_ABS:
+                    result = classify_axis(fd, code, value)
+                if result:
+                    result["device"] = device["name"]
+                    result["vendor"] = device["vendor"]
+                    result["product"] = device["product"]
+                    result["event_node"] = device["path"]
+                    result["captured_at"] = int(time.time())
+                    print(json.dumps(result, sort_keys=True))
+                    return 0
+    except KeyboardInterrupt:
+        sys.stderr.write("\nLearning cancelled. No mapping was changed.\n")
+        return 130
+    finally:
+        for device in opened:
+            try:
+                os.close(device["fd"])
+            except OSError:
+                pass
+
+if __name__ == "__main__":
+    sys.exit(main())
