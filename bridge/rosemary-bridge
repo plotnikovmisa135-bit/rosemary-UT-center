@@ -153,23 +153,28 @@ def peer_label(conn):
 
 
 def check_peer(conn, uid):
-    """Return (allowed, detail)."""
+    """Require the phablet UID and the exact installed app executable."""
     cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED,
                            struct.calcsize("3i"))
-    _pid, peer_uid, _gid = struct.unpack("3i", cred)
+    peer_pid, peer_uid, _gid = struct.unpack("3i", cred)
     if peer_uid != uid:
         return False, "peer uid {} is not allowed".format(peer_uid)
-    label = peer_label(conn)
-    if label is None:
-        if OPTS.require_confinement:
-            return False, "peer AppArmor label unavailable"
-        return True, "uid check only (kernel gave no AppArmor label)"
-    profile = label.split(" ")[0]
-    if profile.startswith(PACKAGE + "_"):
-        return True, profile
-    if profile == "unconfined" and OPTS.allow_unconfined:
-        return True, "unconfined (allowed by --allow-unconfined)"
-    return False, "peer profile {!r} is not this app".format(profile)
+
+    # SO_PEERSEC reports "kernel" on this device, so AppArmor profile
+    # matching is not usable. Instead, bind authorization to the exact
+    # package-owned executable path reported by /proc/<pid>/exe.
+    try:
+        executable = os.readlink("/proc/{}/exe".format(peer_pid))
+    except OSError as exc:
+        return False, "cannot inspect peer executable: {}".format(exc)
+
+    expected_suffix = "/lib/aarch64-linux-gnu/bin/rosemary-ut-center"
+    package_root = "/opt/click.ubuntu.com/{}/".format(PACKAGE)
+    if (executable.endswith(" (deleted)") or
+            not executable.startswith(package_root) or
+            not executable.endswith(expected_suffix)):
+        return False, "peer executable is not the installed Rosemary UT Center binary"
+    return True, "verified app executable (pid {})".format(peer_pid)
 
 
 # --- connection handling ---------------------------------------------------
