@@ -134,7 +134,7 @@ MainView {
                 var updated = ({})
                 for (var key in root.learnedBindings)
                     updated[key] = root.learnedBindings[key]
-                updated[target] = captured
+                updated[actionId] = captured
                 root.learnedBindings = updated
                 controllerSettings.bindingsJson = JSON.stringify(updated)
             }
