@@ -23,7 +23,7 @@ public:
 
 signals:
     void statusChanged();
-    void learningFinished(const QString &target, bool ok,
+    void learningFinished(const QString &actionId, bool ok,
                           const QString &resultJson);
 
 private:
