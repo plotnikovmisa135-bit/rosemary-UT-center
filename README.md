@@ -8,6 +8,7 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 - Check and control the existing fingerprint keyboard-event filter.
 - Provide controlled reboot and power-off actions.
 - Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
+- Detect and map USB game controllers (initial test devices: Xbox 360 wired controller and GameSir X5 Lite). Bluetooth controllers are out of scope.
 
 ## Compatibility
 
@@ -59,8 +60,9 @@ The bridge does not use passwords: root access is granted once, by the device ow
 
 It checks that the peer is the `phablet` user and, when the kernel reports it, that the peer's AppArmor profile belongs to this package.
 
-Install it once from a terminal on the phone (it asks for your sudo password; the app never sees it):
+Install it once from a terminal on the phone (it asks for your sudo password; the app never sees it). This locates the installed script without assuming a fixed Click package path:
 
-    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/current/bridge/install-bridge.sh
+    SCRIPT=$(find /opt/click.ubuntu.com -path '*/current/bridge/install-bridge.sh' -type f -print -quit)
+    [ -n "$SCRIPT" ] && sudo sh "$SCRIPT"
 
 Remove it with the same command plus `--uninstall`. Logs are in `/var/log/upstart/rosemary-bridge.log`.
