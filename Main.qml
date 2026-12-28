@@ -14,11 +14,17 @@ MainView {
     Connections {
         target: bridge
         onActionFinished: {
-            if (action.indexOf("reboot") === 0) {
-                rebootResult.text = ok ? i18n.tr("Reboot requested: %1").arg(message)
-                                       : i18n.tr("Reboot failed: %1").arg(message)
-                rebootResult.color = ok ? UbuntuColors.green : UbuntuColors.red
-                rebootResult.visible = true
+            if (action === "ping") {
+                if (ok)
+                    bridge.fingerprintStatus()
+            } else if (action.indexOf("fpc_") === 0) {
+                fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
+                fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                fingerprintResult.visible = true
+            } else if (action.indexOf("reboot") === 0 || action === "power_off") {
+                powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
+                powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                powerResult.visible = true
             }
         }
     }
@@ -32,7 +38,7 @@ MainView {
             text: i18n.tr("Choose how to restart the phone.")
 
             Button {
-                text: i18n.tr("Standard reboot (sudo reboot)")
+                text: i18n.tr("Standard reboot")
                 onClicked: {
                     bridge.rebootStandard()
                     PopupUtils.close(rebootDialogItem)
@@ -52,12 +58,36 @@ MainView {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 fontSize: "small"
-                text: i18n.tr("Force reboot crashes the kernel on purpose. Use it only if the standard reboot does nothing. Unsaved data may be lost.")
+                text: i18n.tr("This deliberately crashes the kernel. Unsaved data may be lost. Use only if standard reboot fails.")
             }
 
             Button {
                 text: i18n.tr("Cancel")
                 onClicked: PopupUtils.close(rebootDialogItem)
+            }
+        }
+    }
+
+    Component {
+        id: powerOffDialog
+
+        Dialog {
+            id: powerOffDialogItem
+            title: i18n.tr("Power off")
+            text: i18n.tr("Shut down the phone now? Unsaved work may be lost.")
+
+            Button {
+                text: i18n.tr("Power off")
+                color: UbuntuColors.red
+                onClicked: {
+                    bridge.powerOff()
+                    PopupUtils.close(powerOffDialogItem)
+                }
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                onClicked: PopupUtils.close(powerOffDialogItem)
             }
         }
     }
@@ -106,24 +136,42 @@ MainView {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: i18n.tr("The existing fpc-filter.py Upstart job is detected only after the system bridge is installed. Controls are not connected yet.")
+                    text: i18n.tr("Controls the existing fpc-filter Upstart job.")
                 }
 
-                Button {
-                    text: i18n.tr("Fingerprint controls unavailable")
-                    enabled: false
+                Row {
                     width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Check status")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.fingerprintStatus()
+                    }
+
+                    Button {
+                        text: i18n.tr("Start")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.fingerprintStart()
+                    }
+
+                    Button {
+                        text: i18n.tr("Stop")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.fingerprintStop()
+                    }
+                }
+
+                Label {
+                    id: fingerprintResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
                 }
 
                 Label {
                     text: i18n.tr("Power")
                     fontSize: "large"
-                }
-
-                Label {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: i18n.tr("Reboot and power-off require a restricted privileged system service. This app will not run arbitrary root commands.")
                 }
 
                 Button {
@@ -134,13 +182,14 @@ MainView {
                 }
 
                 Button {
-                    text: i18n.tr("Power off unavailable")
-                    enabled: false
+                    text: i18n.tr("Power off…")
+                    enabled: bridge.bridgeAvailable
+                    onClicked: PopupUtils.open(powerOffDialog)
                     width: parent.width
                 }
 
                 Label {
-                    id: rebootResult
+                    id: powerResult
                     width: parent.width
                     wrapMode: Text.WordWrap
                     visible: false
@@ -174,7 +223,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.2 · Reboot is the only system action so far. The rest is UI scaffold.")
+                    text: i18n.tr("Version 0.3 · Fingerprint controls and power-off use the restricted system bridge.")
                 }
             }
         }
