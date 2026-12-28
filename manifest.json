@@ -2,7 +2,7 @@
     "name": "com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter",
     "description": "Device control panel for Ubuntu Touch on Xiaomi Redmi Note 10S",
     "maintainer": "plotnikovmisa135-bit <plotnikovmisa135@gmail.com>",
-    "framework": "ubuntu-sdk-20.04",
+    "framework": "ubuntu-sdk-16.04.5",
     "architecture": "arm64",
     "title": "Rosemary UT Center",
     "hooks": {
