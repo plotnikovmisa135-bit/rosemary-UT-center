@@ -23,8 +23,9 @@ ControllerLearner::ControllerLearner(QObject *parent)
             this, [this](int code, QProcess::ExitStatus status) {
         finishProcess(code, status);
     });
-    connect(&m_process, &QProcess::errorOccurred, this,
-            [this](QProcess::ProcessError error) {
+    connect(&m_process,
+            static_cast<void (QProcess::*)(QProcess::ProcessError)>(&QProcess::error),
+            this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             m_status = QStringLiteral("Could not start the controller learner: ")
                     + m_process.errorString();
