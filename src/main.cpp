@@ -10,6 +10,8 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("plotnikovmisa135-bit"));
+    QCoreApplication::setApplicationName(QStringLiteral("rosemary-ut-center"));
 
     BridgeClient bridge;
     ControllerLearner controllerLearner;
