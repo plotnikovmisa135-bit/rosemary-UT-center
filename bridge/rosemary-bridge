@@ -65,6 +65,51 @@ def action_fpc_stop():
     return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
 
 
+# The Android timed_output ABI accepts a duration in milliseconds. Keep the
+# interface paths fixed: the app cannot choose arbitrary sysfs files.
+TIMED_OUTPUT_VIBRATOR = "/sys/class/timed_output/vibrator/enable"
+LED_VIBRATOR = "/sys/class/leds/vibrator/brightness"
+
+
+def vibrator_interface():
+    if os.path.exists(TIMED_OUTPUT_VIBRATOR):
+        return "timed_output", TIMED_OUTPUT_VIBRATOR
+    if os.path.exists(LED_VIBRATOR):
+        return "led", LED_VIBRATOR
+    return None, None
+
+
+def action_vibrator_status():
+    kind, path = vibrator_interface()
+    if not path:
+        return False, ("No supported vibrator sysfs interface found. "
+                       "Checked Android timed_output and LED-class paths.")
+    if not os.access(path, os.W_OK):
+        return False, "Vibrator interface found but is not writable: " + path
+    return True, "Vibrator interface ready ({})".format(kind)
+
+
+def action_vibrate_test():
+    kind, path = vibrator_interface()
+    if not path:
+        return False, ("No supported vibrator sysfs interface found. "
+                       "Checked Android timed_output and LED-class paths.")
+    if not os.access(path, os.W_OK):
+        return False, "Vibrator interface is not writable: " + path
+    try:
+        if kind == "timed_output":
+            # Driver owns the timer and turns the motor off automatically.
+            write_file(path, "150")
+        else:
+            # LED-class fallback has no duration ABI; always turn it back off.
+            write_file(path, "1")
+            time.sleep(0.15)
+            write_file(path, "0")
+    except OSError as exc:
+        return False, "Vibrator write failed: {}".format(exc)
+    return True, "Short vibration test requested ({})".format(kind)
+
+
 def launch_shutdown(argv, label):
     """Ask Upstart's shutdown utility to perform a normal system transition."""
     if OPTS.dry_run:
@@ -125,6 +170,8 @@ ACTIONS = {
     "fpc_status": action_fpc_status,
     "fpc_start": action_fpc_start,
     "fpc_stop": action_fpc_stop,
+    "vibrator_status": action_vibrator_status,
+    "vibrate_test": action_vibrate_test,
     "reboot_standard": action_reboot_standard,
     "reboot_panic": action_reboot_panic,
     "power_off": action_power_off,
