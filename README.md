@@ -4,7 +4,7 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 
 ## Features and planned work
 
-- Check and start/stop the existing fingerprint keyboard-event filter.
+- Check and start/stop the existing fingerprint keyboard-event filter.\n- Control the Redmi Note 10S flashlight through its MT6360 torch-brightness sysfs node.
 - Standard reboot, explicit emergency kernel-panic reboot, and power-off through a restricted privileged bridge.
 - Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
 - Learn USB game-controller controls by pressing them, rather than relying on per-model presets. Initial test devices: Xbox 360 wired controller and GameSir X5 Lite. Bluetooth controllers are out of scope.
@@ -43,16 +43,16 @@ The bridge is installed once by the device owner with sudo. Its actions are limi
 The bridge runs as a Python 3 Upstart service and listens on a Unix socket in the app user's data directory. Supported actions:
 
 - `ping`
-- `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.
+- `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.\n- `flashlight_status`, `flashlight_on`, `flashlight_off` — read or set the fixed MT6360 torch-brightness node.
 - `reboot_standard` — runs `/sbin/reboot`.
 - `reboot_panic` — syncs, remounts read-only, then triggers a kernel panic with a configured reboot timeout. This is destructive and may lose unsaved data.
 - `power_off` — runs `/sbin/poweroff`.
 
 Power-off and reboot require explicit confirmation in the UI. Fingerprint controls only manage the existing job; they do not create or edit its script.
 
-After installing version 0.3, update the root bridge from the installed package:
+After installing version 0.4, update the root bridge from the installed package:
 
-    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.3/bridge/install-bridge.sh
+    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.4/bridge/install-bridge.sh
 
 The app never sees the sudo password. Bridge logs are in `/var/log/upstart/rosemary-bridge.log`.
 
