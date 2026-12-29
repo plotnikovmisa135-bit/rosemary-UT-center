@@ -1,4 +1,7 @@
 {
     "policy_version": 16.04,
-    "policy_groups": []
+    "policy_groups": [
+        "camera",
+        "picture_files"
+    ]
 }
