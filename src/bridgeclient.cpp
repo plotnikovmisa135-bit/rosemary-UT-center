@@ -133,7 +133,7 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
         return true;
     };
 
-    connect(socket, &QLocalSocket::connected, socket, [socket, action]() {
+    connect(socket, &QLocalSocket::connected, socket, [socket, action, level]() {
         QJsonObject request;
         request.insert(QStringLiteral("action"), action);
         if (level >= 0)
