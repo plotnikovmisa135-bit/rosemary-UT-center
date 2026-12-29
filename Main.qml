@@ -24,6 +24,7 @@ MainView {
     ]
     property var controllerProfiles: ({})
     property string activeProfileKey: ""
+    property int selectedFlashlightLevel: 4
 
     Settings {
         id: controllerSettings
@@ -54,8 +55,14 @@ MainView {
         target: bridge
         onActionFinished: {
             if (action === "ping") {
-                if (ok)
+                if (ok) {
                     bridge.fingerprintStatus()
+                    bridge.flashlightStatus()
+                }
+            } else if (action.indexOf("flashlight_") === 0) {
+                flashlightResult.text = ok ? message : i18n.tr("Flashlight request failed: %1").arg(message)
+                flashlightResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                flashlightResult.visible = true
             } else if (action.indexOf("fpc_") === 0) {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +240,95 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("On")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOn()
+                    }
+
+                    Button {
+                        text: i18n.tr("Off")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOff()
+                    }
+
+                    Button {
+                        text: i18n.tr("Refresh")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightStatus()
+                    }
+                }
+
+                Label {
+                    text: i18n.tr("Brightness: %1 / 31").arg(root.selectedFlashlightLevel)
+                    fontSize: "medium"
+                }
+
+                Slider {
+                    id: flashlightSlider
+                    width: parent.width
+                    minimumValue: 0
+                    maximumValue: 31
+                    value: root.selectedFlashlightLevel
+                    enabled: bridge.bridgeAvailable
+                    onValueChanged: {
+                        root.selectedFlashlightLevel = Math.round(value)
+                        flashlightLevelInput.text = String(root.selectedFlashlightLevel)
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    TextField {
+                        id: flashlightLevelInput
+                        width: parent.width - flashlightApplyButton.width - units.gu(1)
+                        text: String(root.selectedFlashlightLevel)
+                        placeholderText: i18n.tr("0–31")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: 0; top: 31 }
+                    }
+
+                    Button {
+                        id: flashlightApplyButton
+                        text: i18n.tr("Set")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: {
+                            if (flashlightLevelInput.acceptableInput) {
+                                root.selectedFlashlightLevel = parseInt(flashlightLevelInput.text)
+                                bridge.flashlightSet(root.selectedFlashlightLevel)
+                            } else {
+                                flashlightResult.text = i18n.tr("Enter a whole number from 0 to 31.")
+                                flashlightResult.color = UbuntuColors.red
+                            }
+                        }
+                    }
+                }
+
+                Button {
+                    text: i18n.tr("Apply slider level")
+                    width: parent.width
+                    enabled: bridge.bridgeAvailable
+                    onClicked: bridge.flashlightSet(root.selectedFlashlightLevel)
+                }
+
+                Label {
+                    id: flashlightResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Flashlight status has not been checked.")
+                }
+
+                Label {
                     text: i18n.tr("Controller mapping")
                     fontSize: "large"
                 }
@@ -356,7 +452,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.5 · Flashlight, power and fingerprint controls use fixed actions in the restricted system bridge.")
                 }
             }
         }

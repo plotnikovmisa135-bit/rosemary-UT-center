@@ -65,6 +65,46 @@ def action_fpc_stop():
     return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
 
 
+FLASHLIGHT_PATH = "/sys/devices/platform/flashlights_mt6360/torch_brightness"
+
+
+def action_flashlight_status():
+    try:
+        with open(FLASHLIGHT_PATH, "r") as handle:
+            level = int(handle.read().strip())
+    except (OSError, ValueError) as exc:
+        return False, "Could not read flashlight brightness: {}".format(exc)
+    if level <= 0:
+        return True, "Flashlight is off"
+    return True, "Flashlight is on (brightness {})".format(level)
+
+
+def action_flashlight_on():
+    try:
+        write_file(FLASHLIGHT_PATH, "4")
+    except OSError as exc:
+        return False, "Could not turn on flashlight: {}".format(exc)
+    return True, "Flashlight turned on (brightness 4)"
+
+
+def action_flashlight_off():
+    try:
+        write_file(FLASHLIGHT_PATH, "0")
+    except OSError as exc:
+        return False, "Could not turn off flashlight: {}".format(exc)
+    return True, "Flashlight turned off"
+
+
+def action_flashlight_set(level):
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 31:
+        return False, "Brightness must be an integer from 0 to 31"
+    try:
+        write_file(FLASHLIGHT_PATH, str(level))
+    except OSError as exc:
+        return False, "Could not set flashlight brightness: {}".format(exc)
+    return True, "Flashlight brightness set to {}".format(level)
+
+
 def launch_shutdown(argv, label):
     """Ask Upstart's shutdown utility to perform a normal system transition."""
     if OPTS.dry_run:
@@ -125,6 +165,10 @@ ACTIONS = {
     "fpc_status": action_fpc_status,
     "fpc_start": action_fpc_start,
     "fpc_stop": action_fpc_stop,
+    "flashlight_status": action_flashlight_status,
+    "flashlight_on": action_flashlight_on,
+    "flashlight_off": action_flashlight_off,
+    "flashlight_set": action_flashlight_set,
     "reboot_standard": action_reboot_standard,
     "reboot_panic": action_reboot_panic,
     "power_off": action_power_off,
@@ -174,7 +218,8 @@ def handle(conn, uid):
             data += chunk
         line = data.split(b"\n", 1)[0]
         try:
-            name = json.loads(line.decode("utf-8"))["action"]
+            request = json.loads(line.decode("utf-8"))
+            name = request["action"]
         except (ValueError, KeyError, TypeError):
             reply(conn, False, "Malformed request")
             return
@@ -184,7 +229,10 @@ def handle(conn, uid):
             return
         log("action {} ({})".format(name, detail))
         with ACTION_LOCK:
-            ok, message = func()
+            if name == "flashlight_set":
+                ok, message = action_flashlight_set(request.get("level"))
+            else:
+                ok, message = func()
         reply(conn, ok, message)
     except OSError as exc:
         log("client error: {}".format(exc))
