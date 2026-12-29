@@ -124,14 +124,15 @@ def action_vibrate_test():
     ok, message = action_vibrator_status()
     if not ok:
         return ok, message
-    # Use sudo explicitly, matching the command confirmed by the user.
+    # Upstart starts this bridge as root, equivalent to running the
+    # user's "sudo sh -c" command from the phablet shell.
     command = (
         "echo 100 > /sys/bus/platform/devices/aw8622/duration; "
         "echo 1 > /sys/bus/platform/devices/aw8622/activate"
     )
-    ok, output = run_fixed(["/usr/bin/sudo", "/bin/sh", "-c", command])
+    ok, output = run_fixed(["/bin/sh", "-c", command])
     if not ok:
-        return False, "AW8622 sudo command failed: {}".format(output)
+        return False, "AW8622 shell command failed: {}".format(output)
     return True, "AW8622 100 ms vibration command sent"
 
 
