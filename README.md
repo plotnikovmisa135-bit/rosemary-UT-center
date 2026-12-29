@@ -8,8 +8,13 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 - Use the rosemary AW8622 haptic driver's device-specific sysfs interface for a short vibration test.
 - Restore MT6360 flashlight controls using `/sys/devices/platform/flashlights_mt6360/torch_brightness`, including status, on/off, slider and manual level input. The tested driver wraps values above 9, so userspace validates 0–9.
 - Standard reboot, explicit emergency kernel-panic reboot, and power-off through a restricted privileged bridge.
-- Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
+- Capture still photos through QtMultimedia's Ubuntu Touch camera backend and save them in the system Pictures folder.
+- Diagnose Bluetooth integration using Ubuntu Touch logs.
 - Learn USB game-controller controls by pressing them, rather than relying on per-model presets. Initial test devices: Xbox 360 wired controller and GameSir X5 Lite. Bluetooth controllers are out of scope.
+
+## Camera
+
+The Camera section uses QtMultimedia's `Camera`, `VideoOutput`, and `imageCapture` APIs. On Halium-based Ubuntu Touch, QtUbuntu-Camera provides the `aalCamera` backend that connects QtMultimedia to the Android camera HAL. Photos are saved to the standard Pictures location. The Click profile requests the `camera` and `picture_files` policy groups.
 
 ## Compatibility
 
