@@ -60,6 +60,10 @@ MainView {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
                 fingerprintResult.visible = true
+            } else if (action === "flashlight_set") {
+                flashlightResult.text = ok ? message : i18n.tr("Flashlight request failed: %1").arg(message)
+                flashlightResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                flashlightResult.visible = true
             } else if (action.indexOf("reboot") === 0 || action === "power_off") {
                 powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
                 powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +237,54 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("MT6360 torch brightness · 0 = off, 31 = maximum.")
+                }
+
+                Slider {
+                    id: flashlightSlider
+                    width: parent.width
+                    minimumValue: 0
+                    maximumValue: 31
+                    stepSize: 1
+                    value: 0
+                    onValueChanged: bridge.setFlashlightBrightness(Math.round(value))
+                }
+
+                Label {
+                    id: flashlightResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Off")
+                        onClicked: flashlightSlider.value = 0
+                    }
+
+                    Button {
+                        text: i18n.tr("Torch")
+                        onClicked: flashlightSlider.value = 8
+                    }
+
+                    Button {
+                        text: i18n.tr("Maximum")
+                        onClicked: flashlightSlider.value = 31
+                    }
+                }
+
+                Label {
                     text: i18n.tr("Controller mapping")
                     fontSize: "large"
                 }
@@ -356,7 +408,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.4 · Controller learning runs as the app user; flashlight, power and fingerprint controls use the restricted system bridge.")
                 }
             }
         }
