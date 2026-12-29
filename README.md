@@ -54,7 +54,7 @@ Power-off and reboot require explicit confirmation in the UI. Fingerprint contro
 
 After installing version 0.4, update the root bridge from the installed package:
 
-    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.3/bridge/install-bridge.sh
+    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.4/bridge/install-bridge.sh
 
 The app never sees the sudo password. Bridge logs are in `/var/log/upstart/rosemary-bridge.log`.
 
