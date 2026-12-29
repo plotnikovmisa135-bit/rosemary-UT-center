@@ -5,7 +5,7 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 ## Features and planned work
 
 - Check and start/stop the existing fingerprint keyboard-event filter.
-- Control the MT6360 flashlight with an on/off setting and brightness from 1 to 31.
+- Control the MT6360 flashlight with an on/off setting and brightness from 1 to 9.
 - Standard reboot, explicit emergency kernel-panic reboot, and power-off through a restricted privileged bridge.
 - Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
 - Learn USB game-controller controls by pressing them, rather than relying on per-model presets. Initial test devices: Xbox 360 wired controller and GameSir X5 Lite. Bluetooth controllers are out of scope.
@@ -45,7 +45,7 @@ The bridge runs as a Python 3 Upstart service and listens on a Unix socket in th
 
 - `ping`
 - `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.
-- `flashlight_status`, `flashlight_set` — read/set `/sys/devices/platform/flashlights_mt6360/torch_brightness` (0–31; 0 is off). The bridge checks the sysfs readback if this driver reports an I/O error after changing the LED.
+- `flashlight_status`, `flashlight_set` — read/set `/sys/devices/platform/flashlights_mt6360/torch_brightness` (0–9; 0 is off). The bridge checks the sysfs readback if this driver reports an I/O error after changing the LED.
 - `reboot_standard` — runs `/sbin/reboot`.
 - `reboot_panic` — syncs, remounts read-only, then triggers a kernel panic with a configured reboot timeout. This is destructive and may lose unsaved data.
 - `power_off` — runs `/sbin/poweroff`.
