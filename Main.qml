@@ -66,6 +66,10 @@ MainView {
                 vibrationResult.text = ok ? message : i18n.tr("Vibration request failed: %1").arg(message)
                 vibrationResult.color = ok ? UbuntuColors.green : UbuntuColors.red
                 vibrationResult.visible = true
+            } else if (action.indexOf("flashlight_") === 0) {
+                flashlightResult.text = ok ? message : i18n.tr("Flashlight request failed: %1").arg(message)
+                flashlightResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                flashlightResult.visible = true
             } else if (action.indexOf("reboot") === 0 || action === "power_off") {
                 powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
                 powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +237,99 @@ MainView {
 
                 Label {
                     id: fingerprintResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Manual brightness control for the MT6360 torch. This kernel driver wraps values above 9, so the safe range is 0–9.")
+                }
+
+                Slider {
+                    id: flashlightSlider
+                    width: parent.width
+                    minimumValue: 0
+                    maximumValue: 9
+                    value: 1
+                }
+
+                Label {
+                    text: i18n.tr("Slider level: %1").arg(Math.round(flashlightSlider.value))
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Apply slider")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightSet(Math.round(flashlightSlider.value))
+                    }
+
+                    Button {
+                        text: i18n.tr("Refresh")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightStatus()
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    TextField {
+                        id: flashlightManualLevel
+                        width: parent.width - flashlightManualSet.width - units.gu(1)
+                        placeholderText: i18n.tr("Brightness 0–9")
+                        text: "1"
+                        inputMethodHints: Qt.ImhDigitsOnly
+                    }
+
+                    Button {
+                        id: flashlightManualSet
+                        text: i18n.tr("Set")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: {
+                            var level = parseInt(flashlightManualLevel.text)
+                            if (!isNaN(level) && level >= 0 && level <= 9)
+                                bridge.flashlightSet(level)
+                            else {
+                                flashlightResult.text = i18n.tr("Enter a whole number from 0 to 9.")
+                                flashlightResult.color = UbuntuColors.red
+                                flashlightResult.visible = true
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("On")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOn()
+                    }
+
+                    Button {
+                        text: i18n.tr("Off")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOff()
+                    }
+                }
+
+                Label {
+                    id: flashlightResult
                     width: parent.width
                     wrapMode: Text.WordWrap
                     visible: false
