@@ -65,6 +65,36 @@ def action_fpc_stop():
     return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
 
 
+FLASHLIGHT_PATH = "/sys/devices/platform/flashlights_mt6360/torch_brightness"
+
+
+def action_flashlight_status():
+    try:
+        with open(FLASHLIGHT_PATH, "r") as handle:
+            level = int(handle.read().strip())
+    except (OSError, ValueError) as exc:
+        return False, "Could not read flashlight brightness: {}".format(exc)
+    if level <= 0:
+        return True, "Flashlight is off"
+    return True, "Flashlight is on (brightness {})".format(level)
+
+
+def action_flashlight_on():
+    try:
+        write_file(FLASHLIGHT_PATH, "4")
+    except OSError as exc:
+        return False, "Could not turn on flashlight: {}".format(exc)
+    return True, "Flashlight turned on (brightness 4)"
+
+
+def action_flashlight_off():
+    try:
+        write_file(FLASHLIGHT_PATH, "0")
+    except OSError as exc:
+        return False, "Could not turn off flashlight: {}".format(exc)
+    return True, "Flashlight turned off"
+
+
 def launch_shutdown(argv, label):
     """Ask Upstart's shutdown utility to perform a normal system transition."""
     if OPTS.dry_run:
@@ -124,7 +154,7 @@ ACTIONS = {
     "ping": action_ping,
     "fpc_status": action_fpc_status,
     "fpc_start": action_fpc_start,
-    "fpc_stop": action_fpc_stop,
+    "fpc_stop": action_fpc_stop,\n    "flashlight_status": action_flashlight_status,\n    "flashlight_on": action_flashlight_on,\n    "flashlight_off": action_flashlight_off,
     "reboot_standard": action_reboot_standard,
     "reboot_panic": action_reboot_panic,
     "power_off": action_power_off,
