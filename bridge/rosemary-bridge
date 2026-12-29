@@ -53,6 +53,37 @@ def action_ping():
     return True, "pong"
 
 
+FLASHLIGHT_BRIGHTNESS = "/sys/devices/platform/flashlights_mt6360/torch_brightness"
+
+
+def action_flashlight_set(brightness):
+    # This is the device-specific MT6360 torch sysfs control. Accept only an
+    # integer level; never accept a caller-supplied path or shell command.
+    if isinstance(brightness, bool) or not isinstance(brightness, int):
+        return False, "Brightness must be an integer"
+    if brightness < 0 or brightness > 31:
+        return False, "Brightness must be between 0 and 31"
+    if not os.path.exists(FLASHLIGHT_BRIGHTNESS):
+        return False, "MT6360 flashlight control is unavailable"
+
+    try:
+        with open(FLASHLIGHT_BRIGHTNESS, "w") as handle:
+            handle.write(str(brightness))
+    except OSError as exc:
+        # The MT6360 driver can apply level 1 and then report EIO. Verify the
+        # sysfs value before treating that particular write as a failure.
+        try:
+            with open(FLASHLIGHT_BRIGHTNESS, "r") as handle:
+                actual = int(handle.read().strip())
+        except (OSError, ValueError):
+            return False, "Flashlight write failed: {}".format(exc)
+        if actual != brightness:
+            return False, "Flashlight write failed: {}".format(exc)
+        return True, "Flashlight level {} applied".format(brightness)
+
+    return True, "Flashlight level {} applied".format(brightness)
+
+
 def action_fpc_status():
     return run_fixed(["/sbin/initctl", "status", "fpc-filter"])
 
@@ -122,6 +153,7 @@ def action_reboot_panic():
 
 ACTIONS = {
     "ping": action_ping,
+    "flashlight_set": None,
     "fpc_status": action_fpc_status,
     "fpc_start": action_fpc_start,
     "fpc_stop": action_fpc_stop,
@@ -174,11 +206,15 @@ def handle(conn, uid):
             data += chunk
         line = data.split(b"\n", 1)[0]
         try:
-            name = json.loads(line.decode("utf-8"))["action"]
+            request = json.loads(line.decode("utf-8"))
+            name = request["action"]
         except (ValueError, KeyError, TypeError):
             reply(conn, False, "Malformed request")
             return
         func = ACTIONS.get(name) if isinstance(name, str) else None
+        if name == "flashlight_set":
+            brightness = request.get("brightness")
+            func = lambda: action_flashlight_set(brightness)
         if func is None:
             reply(conn, False, "Unknown action")
             return
