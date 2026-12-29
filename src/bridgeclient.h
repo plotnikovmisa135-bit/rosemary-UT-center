@@ -38,7 +38,7 @@ signals:
     void actionFinished(const QString &action, bool ok, const QString &message);
 
 private:
-    void sendAction(const QString &action, bool disconnectMeansSuccess);
+    void sendAction(const QString &action, bool disconnectMeansSuccess, int level = -1);
     void setStatus(bool available, const QString &status);
 
     QString m_socketPath;
