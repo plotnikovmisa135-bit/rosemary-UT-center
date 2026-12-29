@@ -14,7 +14,7 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 
 ## Camera
 
-The Camera section uses QtMultimedia's `Camera`, `VideoOutput`, and `imageCapture` APIs. On Halium-based Ubuntu Touch, QtUbuntu-Camera provides the `aalCamera` backend that connects QtMultimedia to the Android camera HAL. Photos are saved to the standard Pictures location. The Click profile requests the `camera` and `picture_files` policy groups.
+The Camera section uses QtMultimedia's `Camera`, `VideoOutput`, and `imageCapture` APIs. On Halium-based Ubuntu Touch, QtUbuntu-Camera provides the `aalCamera` backend that connects QtMultimedia to the Android camera HAL. Photos are saved in the app's private data directory under `Pictures`. The Click profile requests the `camera` and `picture_files` policy groups.
 
 ## Compatibility
 
