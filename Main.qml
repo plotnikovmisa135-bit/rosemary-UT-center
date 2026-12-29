@@ -66,7 +66,7 @@ MainView {
             } else if (action === "flashlight_status" || action === "flashlight_set") {
                 if (ok) {
                     var level = parseInt(message)
-                    if (!isNaN(level) && level >= 0 && level <= 31) {
+                    if (!isNaN(level) && level >= 0 && level <= 9) {
                         root.updatingFlashlight = true
                         root.flashlightLevel = level
                         flashlightSlider.value = level
@@ -260,14 +260,14 @@ MainView {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: i18n.tr("MT6360 torch brightness. 0 turns the flashlight off; 1–31 adjusts brightness.")
+                    text: i18n.tr("MT6360 torch brightness. 0 turns the flashlight off; 1–9 adjusts brightness.")
                 }
 
                 Slider {
                     id: flashlightSlider
                     width: parent.width
                     minimumValue: 0
-                    maximumValue: 31
+                    maximumValue: 9
                     stepSize: 1
                     value: root.flashlightLevel
                     onValueChanged: {
@@ -284,9 +284,9 @@ MainView {
                         id: flashlightNumber
                         width: parent.width - flashlightSetButton.width - units.gu(1)
                         text: String(root.flashlightLevel)
-                        placeholderText: i18n.tr("Brightness (0–31)")
+                        placeholderText: i18n.tr("Brightness (0–9)")
                         inputMethodHints: Qt.ImhDigitsOnly
-                        validator: IntValidator { bottom: 0; top: 31 }
+                        validator: IntValidator { bottom: 0; top: 9 }
                     }
 
                     Button {
@@ -295,7 +295,7 @@ MainView {
                         enabled: bridge.bridgeAvailable
                         onClicked: {
                             var level = parseInt(flashlightNumber.text)
-                            if (!isNaN(level) && level >= 0 && level <= 31)
+                            if (!isNaN(level) && level >= 0 && level <= 9)
                                 bridge.flashlightSet(level)
                         }
                     }
