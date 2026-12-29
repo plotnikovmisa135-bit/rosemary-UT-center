@@ -51,9 +51,9 @@ void BridgeClient::flashlightStatus()
 
 void BridgeClient::flashlightSet(int level)
 {
-    if (level < 0 || level > 31) {
+    if (level < 0 || level > 9) {
         emit actionFinished(QStringLiteral("flashlight_set"), false,
-                            QStringLiteral("Brightness must be between 0 and 31."));
+                            QStringLiteral("Brightness must be between 0 and 9."));
         return;
     }
     sendAction(QStringLiteral("flashlight_set"), false, level);
