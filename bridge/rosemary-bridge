@@ -100,49 +100,38 @@ def action_flashlight_off():
     return action_flashlight_set(0)
 
 
-# The Android timed_output ABI accepts a duration in milliseconds. Keep the
-# interface paths fixed: the app cannot choose arbitrary sysfs files.
-TIMED_OUTPUT_VIBRATOR = "/sys/class/timed_output/vibrator/enable"
-LED_VIBRATOR = "/sys/class/leds/vibrator/brightness"
-
-
-def vibrator_interface():
-    if os.path.exists(TIMED_OUTPUT_VIBRATOR):
-        return "timed_output", TIMED_OUTPUT_VIBRATOR
-    if os.path.exists(LED_VIBRATOR):
-        return "led", LED_VIBRATOR
-    return None, None
+# Rosemary's AW8622 haptic controller has its own working sysfs API.
+# The generic mtk_vibrator LED-class brightness callback returns -ENOTSUPP
+# on this kernel, so do not use /sys/class/leds/vibrator/brightness.
+AW8622_DEVICE = "/sys/bus/platform/devices/aw8622"
+AW8622_DURATION = os.path.join(AW8622_DEVICE, "duration")
+AW8622_ACTIVATE = os.path.join(AW8622_DEVICE, "activate")
+AW8622_TEST_DURATION_MS = 25
 
 
 def action_vibrator_status():
-    kind, path = vibrator_interface()
-    if not path:
-        return False, ("No supported vibrator sysfs interface found. "
-                       "Checked Android timed_output and LED-class paths.")
-    if not os.access(path, os.W_OK):
-        return False, "Vibrator interface found but is not writable: " + path
-    return True, "Vibrator interface ready ({})".format(kind)
+    if not os.path.isdir(AW8622_DEVICE):
+        return False, "AW8622 haptic device not found: " + AW8622_DEVICE
+    for path in (AW8622_DURATION, AW8622_ACTIVATE):
+        if not os.path.exists(path):
+            return False, "AW8622 control not found: " + path
+        if not os.access(path, os.W_OK):
+            return False, "AW8622 control is not writable: " + path
+    return True, "AW8622 haptic controller ready"
 
 
 def action_vibrate_test():
-    kind, path = vibrator_interface()
-    if not path:
-        return False, ("No supported vibrator sysfs interface found. "
-                       "Checked Android timed_output and LED-class paths.")
-    if not os.access(path, os.W_OK):
-        return False, "Vibrator interface is not writable: " + path
+    ok, message = action_vibrator_status()
+    if not ok:
+        return ok, message
     try:
-        if kind == "timed_output":
-            # Driver owns the timer and turns the motor off automatically.
-            write_file(path, "150")
-        else:
-            # LED-class fallback has no duration ABI; always turn it back off.
-            write_file(path, "1")
-            time.sleep(0.15)
-            write_file(path, "0")
+        # The device-specific driver selects a short waveform from duration.
+        write_file(AW8622_DURATION, str(AW8622_TEST_DURATION_MS))
+        write_file(AW8622_ACTIVATE, "1")
     except OSError as exc:
-        return False, "Vibrator write failed: {}".format(exc)
-    return True, "Short vibration test requested ({})".format(kind)
+        return False, "AW8622 vibration request failed: {}".format(exc)
+    return True, "AW8622 short vibration requested ({} ms)".format(
+        AW8622_TEST_DURATION_MS)
 
 
 def launch_shutdown(argv, label):
