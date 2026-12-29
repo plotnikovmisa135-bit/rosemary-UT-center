@@ -5,7 +5,7 @@ A device-specific control panel for Ubuntu Touch on the Xiaomi Redmi Note 10S (r
 ## Features and planned work
 
 - Check and start/stop the existing fingerprint keyboard-event filter.
-- Detect the Android timed-output or LED-class vibrator interface and request a short, fixed-duration vibration test.
+- Use the rosemary AW8622 haptic driver's device-specific sysfs interface for a short vibration test.
 - Restore MT6360 flashlight controls using `/sys/devices/platform/flashlights_mt6360/torch_brightness`, including status, on/off, slider and manual level input. The tested driver wraps values above 9, so userspace validates 0–9.
 - Standard reboot, explicit emergency kernel-panic reboot, and power-off through a restricted privileged bridge.
 - Diagnose Bluetooth and camera integration using Ubuntu Touch logs.
@@ -46,7 +46,7 @@ The bridge runs as a Python 3 Upstart service and listens on a Unix socket in th
 
 - `ping`
 - `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.
-- `vibrator_status`, `vibrate_test` — inspect the two fixed, supported vibrator sysfs paths and request a 150 ms test pulse. The bridge does not accept a caller-supplied path or duration.
+- `vibrator_status`, `vibrate_test` — inspect the fixed AW8622 controls at `/sys/bus/platform/devices/aw8622/{duration,activate}` and request a 25 ms test pulse. The generic `/sys/class/leds/vibrator/brightness` interface is not used because this kernel's `mtk_vibrator` brightness callback returns `-ENOTSUPP`. The bridge does not accept a caller-supplied path or duration.
 - `flashlight_status`, `flashlight_on`, `flashlight_off`, `flashlight_set` — control the fixed MT6360 torch node; levels are validated from 0 through 9 to avoid the driver's observed wraparound.
 - `reboot_standard` — runs `/sbin/reboot`.
 - `reboot_panic` — syncs, remounts read-only, then triggers a kernel panic with a configured reboot timeout. This is destructive and may lose unsaved data.
