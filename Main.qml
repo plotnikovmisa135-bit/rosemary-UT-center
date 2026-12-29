@@ -54,12 +54,18 @@ MainView {
         target: bridge
         onActionFinished: {
             if (action === "ping") {
-                if (ok)
+                if (ok) {
                     bridge.fingerprintStatus()
+                    bridge.vibratorStatus()
+                }
             } else if (action.indexOf("fpc_") === 0) {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
                 fingerprintResult.visible = true
+            } else if (action.indexOf("vibrator_") === 0 || action === "vibrate_test") {
+                vibrationResult.text = ok ? message : i18n.tr("Vibration request failed: %1").arg(message)
+                vibrationResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                vibrationResult.visible = true
             } else if (action.indexOf("reboot") === 0 || action === "power_off") {
                 powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
                 powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +239,41 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Vibration")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Check the kernel vibrator interface, then send a short test pulse.")
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Check")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.vibratorStatus()
+                    }
+
+                    Button {
+                        text: i18n.tr("Test vibration")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.vibrateTest()
+                    }
+                }
+
+                Label {
+                    id: vibrationResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
                     text: i18n.tr("Controller mapping")
                     fontSize: "large"
                 }
@@ -356,7 +397,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.4 · Vibration test and controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
                 }
             }
         }
