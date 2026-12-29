@@ -23,6 +23,7 @@ public:
     Q_INVOKABLE void fingerprintStatus();
     Q_INVOKABLE void fingerprintStart();
     Q_INVOKABLE void fingerprintStop();\n    Q_INVOKABLE void flashlightStatus();\n    Q_INVOKABLE void flashlightOn();\n    Q_INVOKABLE void flashlightOff();
+    Q_INVOKABLE void flashlightSet(int level);
     Q_INVOKABLE void rebootStandard();
     Q_INVOKABLE void rebootPanic();
     Q_INVOKABLE void powerOff();
@@ -32,7 +33,7 @@ signals:
     void actionFinished(const QString &action, bool ok, const QString &message);
 
 private:
-    void sendAction(const QString &action, bool disconnectMeansSuccess);
+    void sendAction(const QString &action, bool disconnectMeansSuccess, int level = -1);
     void setStatus(bool available, const QString &status);
 
     QString m_socketPath;
