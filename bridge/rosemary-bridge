@@ -126,8 +126,8 @@ def action_vibrate_test():
         return ok, message
     try:
         # The device-specific driver selects a short waveform from duration.
-        write_file(AW8622_DURATION, str(AW8622_TEST_DURATION_MS))
-        write_file(AW8622_ACTIVATE, "1")
+        write_file(AW8622_DURATION, str(AW8622_TEST_DURATION_MS) + "\n")
+        write_file(AW8622_ACTIVATE, "1\n")
     except OSError as exc:
         return False, "AW8622 vibration request failed: {}".format(exc)
     return True, "AW8622 short vibration requested ({} ms)".format(
