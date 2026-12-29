@@ -259,6 +259,10 @@ MainView {
                     minimumValue: 0
                     maximumValue: 9
                     value: 1
+                    onPressedChanged: {
+                        if (!pressed && bridge.bridgeAvailable)
+                            bridge.flashlightSet(Math.round(value))
+                    }
                 }
 
                 Label {
