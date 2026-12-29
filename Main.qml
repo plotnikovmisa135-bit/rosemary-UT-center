@@ -2,6 +2,7 @@ import QtQuick 2.4
 import Ubuntu.Components 1.3
 import Ubuntu.Components.Popups 1.3
 import Qt.labs.settings 1.0
+import QtMultimedia 5.4
 
 MainView {
     id: root
@@ -31,6 +32,36 @@ MainView {
         property string lastProfileKey: ""
     }
 
+    Camera {
+        id: photoCamera
+        captureMode: Camera.CaptureStillImage
+        position: Camera.BackFace
+
+        imageCapture {
+            onImageCaptured: {
+                lastPhotoPreview.source = preview
+            }
+            onImageSaved: {
+                cameraResult.text = i18n.tr("Photo saved: %1").arg(path)
+                cameraResult.color = UbuntuColors.green
+                cameraResult.visible = true
+            }
+            onCaptureFailed: {
+                cameraResult.text = i18n.tr("Photo capture failed: %1").arg(message)
+                cameraResult.color = UbuntuColors.red
+                cameraResult.visible = true
+            }
+        }
+
+        onError: {
+            cameraResult.text = i18n.tr("Camera error: %1").arg(errorString)
+            cameraResult.color = UbuntuColors.red
+            cameraResult.visible = true
+        }
+
+        Component.onCompleted: stop()
+    }
+
     function bindingSummary(actionId) {
         var profile = controllerProfiles[activeProfileKey]
         var binding = profile ? profile[actionId] : null
@@ -54,12 +85,22 @@ MainView {
         target: bridge
         onActionFinished: {
             if (action === "ping") {
-                if (ok)
+                if (ok) {
                     bridge.fingerprintStatus()
+                    bridge.vibratorStatus()
+                }
             } else if (action.indexOf("fpc_") === 0) {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
                 fingerprintResult.visible = true
+            } else if (action.indexOf("vibrator_") === 0 || action === "vibrate_test") {
+                vibrationResult.text = ok ? message : i18n.tr("Vibration request failed: %1").arg(message)
+                vibrationResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                vibrationResult.visible = true
+            } else if (action.indexOf("flashlight_") === 0) {
+                flashlightResult.text = ok ? message : i18n.tr("Flashlight request failed: %1").arg(message)
+                flashlightResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                flashlightResult.visible = true
             } else if (action.indexOf("reboot") === 0 || action === "power_off") {
                 powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
                 powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +274,218 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Manual brightness control for the MT6360 torch. This kernel driver wraps values above 9, so the safe range is 0–9.")
+                }
+
+                Slider {
+                    id: flashlightSlider
+                    width: parent.width
+                    minimumValue: 0
+                    maximumValue: 9
+                    value: 1
+                    onPressedChanged: {
+                        if (!pressed && bridge.bridgeAvailable)
+                            bridge.flashlightSet(Math.round(value))
+                    }
+                }
+
+                Label {
+                    text: i18n.tr("Slider level: %1").arg(Math.round(flashlightSlider.value))
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Apply slider")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightSet(Math.round(flashlightSlider.value))
+                    }
+
+                    Button {
+                        text: i18n.tr("Refresh")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightStatus()
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    TextField {
+                        id: flashlightManualLevel
+                        width: parent.width - flashlightManualSet.width - units.gu(1)
+                        placeholderText: i18n.tr("Brightness 0–9")
+                        text: "1"
+                        inputMethodHints: Qt.ImhDigitsOnly
+                    }
+
+                    Button {
+                        id: flashlightManualSet
+                        text: i18n.tr("Set")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: {
+                            var level = parseInt(flashlightManualLevel.text)
+                            if (!isNaN(level) && level >= 0 && level <= 9)
+                                bridge.flashlightSet(level)
+                            else {
+                                flashlightResult.text = i18n.tr("Enter a whole number from 0 to 9.")
+                                flashlightResult.color = UbuntuColors.red
+                                flashlightResult.visible = true
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("On")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOn()
+                    }
+
+                    Button {
+                        text: i18n.tr("Off")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOff()
+                    }
+                }
+
+                Label {
+                    id: flashlightResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
+                    text: i18n.tr("Vibration")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Check the kernel vibrator interface, then send a short test pulse.")
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Check")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.vibratorStatus()
+                    }
+
+                    Button {
+                        text: i18n.tr("Test vibration")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.vibrateTest()
+                    }
+                }
+
+                Label {
+                    id: vibrationResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
+                    text: i18n.tr("Camera")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Live view and still photo capture. Photos are saved to the system Pictures folder.")
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(28)
+                    color: UbuntuColors.jet
+
+                    VideoOutput {
+                        anchors.fill: parent
+                        source: photoCamera
+                        fillMode: VideoOutput.PreserveAspectFit
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: photoCamera.errorString.length > 0
+                          ? photoCamera.errorString
+                          : (photoCamera.cameraStatus === Camera.ActiveStatus
+                             ? i18n.tr("Camera is active")
+                             : i18n.tr("Camera is stopped"))
+                    color: photoCamera.cameraStatus === Camera.ActiveStatus
+                           ? UbuntuColors.green : UbuntuColors.orange
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Start camera")
+                        enabled: photoCamera.cameraState !== Camera.ActiveState
+                        onClicked: photoCamera.start()
+                    }
+
+                    Button {
+                        text: i18n.tr("Stop")
+                        enabled: photoCamera.cameraState === Camera.ActiveState
+                        onClicked: photoCamera.stop()
+                    }
+                }
+
+                Button {
+                    text: i18n.tr("Take picture")
+                    width: parent.width
+                    enabled: photoCamera.cameraStatus === Camera.ActiveStatus
+                             && photoCamera.imageCapture.ready
+                    onClicked: {
+                        cameraResult.text = i18n.tr("Capturing…")
+                        cameraResult.color = UbuntuColors.orange
+                        cameraResult.visible = true
+                        photoCamera.imageCapture.captureToLocation(photoSaveDirectory + "/photo-" + Date.now() + ".jpg")
+                    }
+                }
+
+                Image {
+                    id: lastPhotoPreview
+                    width: parent.width
+                    height: units.gu(18)
+                    fillMode: Image.PreserveAspectFit
+                    visible: status === Image.Ready
+                }
+
+                Label {
+                    id: cameraResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
                     text: i18n.tr("Controller mapping")
                     fontSize: "large"
                 }
@@ -356,7 +609,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.4 · Vibration test and controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
                 }
             }
         }

@@ -44,6 +44,36 @@ void BridgeClient::fingerprintStop()
     sendAction(QStringLiteral("fpc_stop"), false);
 }
 
+void BridgeClient::vibratorStatus()
+{
+    sendAction(QStringLiteral("vibrator_status"), false);
+}
+
+void BridgeClient::vibrateTest()
+{
+    sendAction(QStringLiteral("vibrate_test"), false);
+}
+
+void BridgeClient::flashlightStatus()
+{
+    sendAction(QStringLiteral("flashlight_status"), false);
+}
+
+void BridgeClient::flashlightOn()
+{
+    sendAction(QStringLiteral("flashlight_on"), false);
+}
+
+void BridgeClient::flashlightOff()
+{
+    sendAction(QStringLiteral("flashlight_off"), false);
+}
+
+void BridgeClient::flashlightSet(int level)
+{
+    sendAction(QStringLiteral("flashlight_set"), false, level);
+}
+
 void BridgeClient::rebootStandard()
 {
     sendAction(QStringLiteral("reboot_standard"), true);
@@ -68,7 +98,7 @@ void BridgeClient::setStatus(bool available, const QString &status)
     emit bridgeStatusChanged();
 }
 
-void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess)
+void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess, int level)
 {
     QLocalSocket *socket = new QLocalSocket(this);
     QTimer *timeout = new QTimer(socket);
@@ -103,9 +133,11 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
         return true;
     };
 
-    connect(socket, &QLocalSocket::connected, socket, [socket, action]() {
+    connect(socket, &QLocalSocket::connected, socket, [socket, action, level]() {
         QJsonObject request;
         request.insert(QStringLiteral("action"), action);
+        if (level >= 0)
+            request.insert(QStringLiteral("level"), level);
         socket->write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
     });
 

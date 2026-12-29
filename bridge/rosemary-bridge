@@ -65,6 +65,77 @@ def action_fpc_stop():
     return run_fixed(["/sbin/initctl", "stop", "fpc-filter"])
 
 
+FLASHLIGHT_PATH = "/sys/devices/platform/flashlights_mt6360/torch_brightness"
+FLASHLIGHT_MAX = 9
+
+
+def action_flashlight_status():
+    if not os.path.exists(FLASHLIGHT_PATH):
+        return False, "Flashlight control not found: " + FLASHLIGHT_PATH
+    try:
+        with open(FLASHLIGHT_PATH, "r") as handle:
+            value = handle.read().strip()
+        return True, "Flashlight level: {}".format(value)
+    except OSError as exc:
+        return False, "Cannot read flashlight level: {}".format(exc)
+
+
+def action_flashlight_set(level):
+    if not isinstance(level, int) or isinstance(level, bool):
+        return False, "Flashlight level must be an integer"
+    if level < 0 or level > FLASHLIGHT_MAX:
+        return False, "Flashlight level must be between 0 and {}".format(FLASHLIGHT_MAX)
+    try:
+        write_file(FLASHLIGHT_PATH, str(level))
+    except OSError as exc:
+        return False, "Flashlight write failed: {}".format(exc)
+    return True, "Flashlight level set to {}".format(level)
+
+
+def action_flashlight_on():
+    return action_flashlight_set(1)
+
+
+def action_flashlight_off():
+    return action_flashlight_set(0)
+
+
+# Rosemary's AW8622 haptic controller has its own working sysfs API.
+# The generic mtk_vibrator LED-class brightness callback returns -ENOTSUPP
+# on this kernel, so do not use /sys/class/leds/vibrator/brightness.
+AW8622_DEVICE = "/sys/bus/platform/devices/aw8622"
+AW8622_DURATION = os.path.join(AW8622_DEVICE, "duration")
+AW8622_ACTIVATE = os.path.join(AW8622_DEVICE, "activate")
+AW8622_TEST_DURATION_MS = 100
+
+
+def action_vibrator_status():
+    if not os.path.isdir(AW8622_DEVICE):
+        return False, "AW8622 haptic device not found: " + AW8622_DEVICE
+    for path in (AW8622_DURATION, AW8622_ACTIVATE):
+        if not os.path.exists(path):
+            return False, "AW8622 control not found: " + path
+        if not os.access(path, os.W_OK):
+            return False, "AW8622 control is not writable: " + path
+    return True, "AW8622 haptic controller ready"
+
+
+def action_vibrate_test():
+    ok, message = action_vibrator_status()
+    if not ok:
+        return ok, message
+    # Upstart starts this bridge as root, equivalent to running the
+    # user's "sudo sh -c" command from the phablet shell.
+    command = (
+        "echo 100 > /sys/bus/platform/devices/aw8622/duration; "
+        "echo 1 > /sys/bus/platform/devices/aw8622/activate"
+    )
+    ok, output = run_fixed(["/bin/sh", "-c", command])
+    if not ok:
+        return False, "AW8622 shell command failed: {}".format(output)
+    return True, "AW8622 100 ms vibration command sent"
+
+
 def launch_shutdown(argv, label):
     """Ask Upstart's shutdown utility to perform a normal system transition."""
     if OPTS.dry_run:
@@ -125,6 +196,11 @@ ACTIONS = {
     "fpc_status": action_fpc_status,
     "fpc_start": action_fpc_start,
     "fpc_stop": action_fpc_stop,
+    "flashlight_status": action_flashlight_status,
+    "flashlight_on": action_flashlight_on,
+    "flashlight_off": action_flashlight_off,
+    "vibrator_status": action_vibrator_status,
+    "vibrate_test": action_vibrate_test,
     "reboot_standard": action_reboot_standard,
     "reboot_panic": action_reboot_panic,
     "power_off": action_power_off,
@@ -179,6 +255,14 @@ def handle(conn, uid):
             reply(conn, False, "Malformed request")
             return
         func = ACTIONS.get(name) if isinstance(name, str) else None
+        if name == "flashlight_set":
+            try:
+                request = json.loads(line.decode("utf-8"))
+                ok, message = action_flashlight_set(request.get("level"))
+            except (ValueError, TypeError):
+                ok, message = False, "Malformed flashlight level"
+            reply(conn, ok, message)
+            return
         if func is None:
             reply(conn, False, "Unknown action")
             return

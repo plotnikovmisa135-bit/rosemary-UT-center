@@ -8,7 +8,8 @@
         "qtdeclarative5-dev"
     ],
     "dependencies_target": [
-        "qml-module-ubuntu-components"
+        "qml-module-ubuntu-components",
+        "qml-module-qtmultimedia"
     ],
     "ignore_review_warnings": true,
     "build_args": [
