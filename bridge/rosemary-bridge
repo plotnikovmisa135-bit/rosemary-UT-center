@@ -106,7 +106,7 @@ def action_flashlight_off():
 AW8622_DEVICE = "/sys/bus/platform/devices/aw8622"
 AW8622_DURATION = os.path.join(AW8622_DEVICE, "duration")
 AW8622_ACTIVATE = os.path.join(AW8622_DEVICE, "activate")
-AW8622_TEST_DURATION_MS = 25
+AW8622_TEST_DURATION_MS = 100
 
 
 def action_vibrator_status():
