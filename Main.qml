@@ -250,6 +250,7 @@ MainView {
                 Slider {
                     id: flashlightSlider
                     width: parent.width
+                    enabled: bridge.bridgeAvailable
                     minimumValue: 0
                     maximumValue: 31
                     stepSize: 1
@@ -270,16 +271,19 @@ MainView {
 
                     Button {
                         text: i18n.tr("Off")
+                        enabled: bridge.bridgeAvailable
                         onClicked: flashlightSlider.value = 0
                     }
 
                     Button {
                         text: i18n.tr("Torch")
+                        enabled: bridge.bridgeAvailable
                         onClicked: flashlightSlider.value = 8
                     }
 
                     Button {
                         text: i18n.tr("Maximum")
+                        enabled: bridge.bridgeAvailable
                         onClicked: flashlightSlider.value = 31
                     }
                 }
