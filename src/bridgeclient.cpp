@@ -44,6 +44,21 @@ void BridgeClient::fingerprintStop()
     sendAction(QStringLiteral("fpc_stop"), false);
 }
 
+void BridgeClient::flashlightStatus()
+{
+    sendAction(QStringLiteral("flashlight_status"), false);
+}
+
+void BridgeClient::flashlightOn()
+{
+    sendAction(QStringLiteral("flashlight_on"), false);
+}
+
+void BridgeClient::flashlightOff()
+{
+    sendAction(QStringLiteral("flashlight_off"), false);
+}
+
 void BridgeClient::rebootStandard()
 {
     sendAction(QStringLiteral("reboot_standard"), true);
