@@ -2,6 +2,8 @@
 #include <QQmlError>
 #include <QQuickView>
 #include <QDebug>
+#include <QDir>
+#include <QStandardPaths>
 #include <QQmlContext>
 
 #include "bridgeclient.h"
@@ -16,7 +18,16 @@ int main(int argc, char *argv[])
     BridgeClient bridge;
     ControllerLearner controllerLearner;
 
+    const QString photoSaveDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        + QStringLiteral("/Pictures");
+    if (!QDir().mkpath(photoSaveDirectory)) {
+        qCritical() << "Unable to create app photo directory:" << photoSaveDirectory;
+        return 1;
+    }
+
     QQuickView view;
+    view.rootContext()->setContextProperty(QStringLiteral("photoSaveDirectory"), photoSaveDirectory);
     view.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
     view.rootContext()->setContextProperty(QStringLiteral("controllerLearner"), &controllerLearner);
     view.setResizeMode(QQuickView::SizeRootObjectToView);
