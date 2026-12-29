@@ -124,14 +124,16 @@ def action_vibrate_test():
     ok, message = action_vibrator_status()
     if not ok:
         return ok, message
-    try:
-        # The device-specific driver selects a short waveform from duration.
-        write_file(AW8622_DURATION, str(AW8622_TEST_DURATION_MS) + "\n")
-        write_file(AW8622_ACTIVATE, "1\n")
-    except OSError as exc:
-        return False, "AW8622 vibration request failed: {}".format(exc)
-    return True, "AW8622 short vibration requested ({} ms)".format(
-        AW8622_TEST_DURATION_MS)
+    # The bridge is already running as root, so sudo is unnecessary here.
+    # Run the same shell writes that were confirmed to vibrate on-device.
+    command = (
+        "echo 100 > /sys/bus/platform/devices/aw8622/duration; "
+        "echo 1 > /sys/bus/platform/devices/aw8622/activate"
+    )
+    ok, output = run_fixed(["/bin/sh", "-c", command])
+    if not ok:
+        return False, "AW8622 shell command failed: {}".format(output)
+    return True, "AW8622 100 ms vibration command sent"
 
 
 def launch_shutdown(argv, label):
