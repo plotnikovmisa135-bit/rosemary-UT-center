@@ -23,6 +23,8 @@ public:
     Q_INVOKABLE void fingerprintStatus();
     Q_INVOKABLE void fingerprintStart();
     Q_INVOKABLE void fingerprintStop();
+    Q_INVOKABLE void vibratorStatus();
+    Q_INVOKABLE void vibrateTest();
     Q_INVOKABLE void rebootStandard();
     Q_INVOKABLE void rebootPanic();
     Q_INVOKABLE void powerOff();
