@@ -73,7 +73,7 @@ def action_flashlight_status():
         with open(FLASHLIGHT_PATH, "r") as handle:
             value = handle.read().strip()
         level = int(value)
-        if not 0 <= level <= 31:
+        if not 0 <= level <= 9:
             return False, "Driver returned an out-of-range brightness value"
         return True, str(level)
     except (OSError, ValueError) as exc:
@@ -81,8 +81,8 @@ def action_flashlight_status():
 
 
 def action_flashlight_set(level):
-    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 31:
-        return False, "Brightness must be an integer from 0 to 31"
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 9:
+        return False, "Brightness must be an integer from 0 to 9"
     if OPTS.dry_run:
         log("dry-run: write {!r} to {}".format(str(level), FLASHLIGHT_PATH))
         return True, str(level)
