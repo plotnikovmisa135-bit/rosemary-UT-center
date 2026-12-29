@@ -54,8 +54,14 @@ MainView {
         target: bridge
         onActionFinished: {
             if (action === "ping") {
-                if (ok)
+                if (ok) {
                     bridge.fingerprintStatus()
+                    bridge.flashlightStatus()
+                }
+            } else if (action.indexOf("flashlight_") === 0) {
+                flashlightResult.text = ok ? message : i18n.tr("Flashlight request failed: %1").arg(message)
+                flashlightResult.color = ok ? UbuntuColors.green : UbuntuColors.red
+                flashlightResult.visible = true
             } else if (action.indexOf("fpc_") === 0) {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -233,6 +239,41 @@ MainView {
                 }
 
                 Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("On")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOn()
+                    }
+
+                    Button {
+                        text: i18n.tr("Off")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightOff()
+                    }
+
+                    Button {
+                        text: i18n.tr("Refresh")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: bridge.flashlightStatus()
+                    }
+                }
+
+                Label {
+                    id: flashlightResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Flashlight status has not been checked.")
+                }
+
+                Label {
                     text: i18n.tr("Controller mapping")
                     fontSize: "large"
                 }
@@ -356,7 +397,7 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     fontSize: "small"
-                    text: i18n.tr("Version 0.3 · Controller learning runs as the app user; power and fingerprint controls use the restricted system bridge.")
+                    text: i18n.tr("Version 0.4 · Flashlight, power and fingerprint controls use fixed actions in the restricted system bridge.")
                 }
             }
         }
