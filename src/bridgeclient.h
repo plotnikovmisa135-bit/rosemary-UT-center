@@ -27,7 +27,6 @@ public:
     Q_INVOKABLE void flashlightOn();
     Q_INVOKABLE void flashlightOff();
     Q_INVOKABLE void flashlightSet(int level);
-    Q_INVOKABLE void flashlightSet(int level);
     Q_INVOKABLE void rebootStandard();
     Q_INVOKABLE void rebootPanic();
     Q_INVOKABLE void powerOff();
