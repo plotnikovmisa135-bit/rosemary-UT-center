@@ -2,6 +2,7 @@ import QtQuick 2.4
 import Ubuntu.Components 1.3
 import Ubuntu.Components.Popups 1.3
 import Qt.labs.settings 1.0
+import QtMultimedia 5.4
 
 MainView {
     id: root
@@ -29,6 +30,36 @@ MainView {
         id: controllerSettings
         property string profilesJson: "{}"
         property string lastProfileKey: ""
+    }
+
+    Camera {
+        id: photoCamera
+        captureMode: Camera.CaptureStillImage
+        position: Camera.BackFace
+
+        imageCapture {
+            onImageCaptured: {
+                lastPhotoPreview.source = preview
+            }
+            onImageSaved: {
+                cameraResult.text = i18n.tr("Photo saved: %1").arg(path)
+                cameraResult.color = UbuntuColors.green
+                cameraResult.visible = true
+            }
+            onCaptureFailed: {
+                cameraResult.text = i18n.tr("Photo capture failed: %1").arg(message)
+                cameraResult.color = UbuntuColors.red
+                cameraResult.visible = true
+            }
+        }
+
+        onError: {
+            cameraResult.text = i18n.tr("Camera error: %1").arg(errorString)
+            cameraResult.color = UbuntuColors.red
+            cameraResult.visible = true
+        }
+
+        Component.onCompleted: stop()
     }
 
     function bindingSummary(actionId) {
@@ -369,6 +400,86 @@ MainView {
 
                 Label {
                     id: vibrationResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Label {
+                    text: i18n.tr("Camera")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("Live view and still photo capture. Photos are saved to the system Pictures folder.")
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(28)
+                    color: UbuntuColors.jet
+
+                    VideoOutput {
+                        anchors.fill: parent
+                        source: photoCamera
+                        fillMode: VideoOutput.PreserveAspectFit
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: photoCamera.errorString.length > 0
+                          ? photoCamera.errorString
+                          : (photoCamera.cameraStatus === Camera.ActiveStatus
+                             ? i18n.tr("Camera is active")
+                             : i18n.tr("Camera is stopped"))
+                    color: photoCamera.cameraStatus === Camera.ActiveStatus
+                           ? UbuntuColors.green : UbuntuColors.orange
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        text: i18n.tr("Start camera")
+                        enabled: photoCamera.cameraState !== Camera.ActiveState
+                        onClicked: photoCamera.start()
+                    }
+
+                    Button {
+                        text: i18n.tr("Stop")
+                        enabled: photoCamera.cameraState === Camera.ActiveState
+                        onClicked: photoCamera.stop()
+                    }
+                }
+
+                Button {
+                    text: i18n.tr("Take picture")
+                    width: parent.width
+                    enabled: photoCamera.cameraStatus === Camera.ActiveStatus
+                             && photoCamera.imageCapture.ready
+                    onClicked: {
+                        cameraResult.text = i18n.tr("Capturing…")
+                        cameraResult.color = UbuntuColors.orange
+                        cameraResult.visible = true
+                        photoCamera.imageCapture.capture()
+                    }
+                }
+
+                Image {
+                    id: lastPhotoPreview
+                    width: parent.width
+                    height: units.gu(18)
+                    fillMode: Image.PreserveAspectFit
+                    visible: status === Image.Ready
+                }
+
+                Label {
+                    id: cameraResult
                     width: parent.width
                     wrapMode: Text.WordWrap
                     visible: false
