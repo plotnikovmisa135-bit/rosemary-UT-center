@@ -73,7 +73,7 @@ MainView {
                         flashlightNumber.text = String(level)
                         root.updatingFlashlight = false
                     }
-                    flashlightResult.text = i18n.tr("Flashlight brightness: %1 / 31").arg(root.flashlightLevel)
+                    flashlightResult.text = i18n.tr("Flashlight brightness: %1 / 9").arg(root.flashlightLevel)
                     flashlightResult.color = UbuntuColors.green
                 } else {
                     flashlightResult.text = i18n.tr("Flashlight control failed: %1").arg(message)
