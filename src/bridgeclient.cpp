@@ -44,6 +44,16 @@ void BridgeClient::fingerprintStop()
     sendAction(QStringLiteral("fpc_stop"), false);
 }
 
+void BridgeClient::vibratorStatus()
+{
+    sendAction(QStringLiteral("vibrator_status"), false);
+}
+
+void BridgeClient::vibrateTest()
+{
+    sendAction(QStringLiteral("vibrate_test"), false);
+}
+
 void BridgeClient::rebootStandard()
 {
     sendAction(QStringLiteral("reboot_standard"), true);
