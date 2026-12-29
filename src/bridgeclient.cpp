@@ -34,6 +34,16 @@ void BridgeClient::fingerprintStatus()
     sendAction(QStringLiteral("fpc_status"), false);
 }
 
+void BridgeClient::setFlashlightBrightness(int brightness)
+{
+    if (brightness < 0 || brightness > 31) {
+        emit actionFinished(QStringLiteral("flashlight_set"), false,
+                            QStringLiteral("Brightness must be between 0 and 31"));
+        return;
+    }
+    sendAction(QStringLiteral("flashlight_set"), false, brightness);
+}
+
 void BridgeClient::fingerprintStart()
 {
     sendAction(QStringLiteral("fpc_start"), false);
@@ -68,7 +78,7 @@ void BridgeClient::setStatus(bool available, const QString &status)
     emit bridgeStatusChanged();
 }
 
-void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess)
+void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess, int brightness)
 {
     QLocalSocket *socket = new QLocalSocket(this);
     QTimer *timeout = new QTimer(socket);
@@ -103,9 +113,11 @@ void BridgeClient::sendAction(const QString &action, bool disconnectMeansSuccess
         return true;
     };
 
-    connect(socket, &QLocalSocket::connected, socket, [socket, action]() {
+    connect(socket, &QLocalSocket::connected, socket, [socket, action, brightness]() {
         QJsonObject request;
         request.insert(QStringLiteral("action"), action);
+        if (brightness >= 0)
+            request.insert(QStringLiteral("brightness"), brightness);
         socket->write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
     });
 
