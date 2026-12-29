@@ -466,7 +466,7 @@ MainView {
                         cameraResult.text = i18n.tr("Capturing…")
                         cameraResult.color = UbuntuColors.orange
                         cameraResult.visible = true
-                        photoCamera.imageCapture.capture()
+                        photoCamera.imageCapture.captureToLocation(photoSaveDirectory + "/photo-" + Date.now() + ".jpg")
                     }
                 }
 
