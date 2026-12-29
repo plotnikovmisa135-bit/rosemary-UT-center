@@ -43,16 +43,16 @@ The bridge is installed once by the device owner with sudo. Its actions are limi
 The bridge runs as a Python 3 Upstart service and listens on a Unix socket in the app user's data directory. Supported actions:
 
 - `ping`
-- `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.\n- `flashlight_status`, `flashlight_on`, `flashlight_off` — read or set the fixed MT6360 torch-brightness node.
+- `fpc_status`, `fpc_start`, `fpc_stop` — query/start/stop the `fpc-filter` Upstart job.\n- `flashlight_status`, `flashlight_on`, `flashlight_off`, `flashlight_set` — read or set the fixed MT6360 torch-brightness node; `flashlight_set` accepts integer levels 0–31 only.
 - `reboot_standard` — runs `/sbin/reboot`.
 - `reboot_panic` — syncs, remounts read-only, then triggers a kernel panic with a configured reboot timeout. This is destructive and may lose unsaved data.
 - `power_off` — runs `/sbin/poweroff`.
 
 Power-off and reboot require explicit confirmation in the UI. Fingerprint controls only manage the existing job; they do not create or edit its script.
 
-After installing version 0.4, update the root bridge from the installed package:
+After installing version 0.5, update the root bridge from the installed package:
 
-    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.4/bridge/install-bridge.sh
+    sudo sh /opt/click.ubuntu.com/com.ubuntu.developer.plotnikovmisa135.rosemaryutcenter/0.5/bridge/install-bridge.sh
 
 The app never sees the sudo password. Bridge logs are in `/var/log/upstart/rosemary-bridge.log`.
 
