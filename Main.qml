@@ -24,6 +24,8 @@ MainView {
     ]
     property var controllerProfiles: ({})
     property string activeProfileKey: ""
+    property bool updatingFlashlight: false
+    property int flashlightLevel: 0
 
     Settings {
         id: controllerSettings
@@ -48,6 +50,7 @@ MainView {
             activeProfileKey = ""
         }
         bridge.checkBridge()
+        bridge.flashlightStatus()
     }
 
     Connections {
@@ -60,6 +63,23 @@ MainView {
                 fingerprintResult.text = ok ? message : i18n.tr("Fingerprint request failed: %1").arg(message)
                 fingerprintResult.color = ok ? UbuntuColors.green : UbuntuColors.red
                 fingerprintResult.visible = true
+            } else if (action === "flashlight_status" || action === "flashlight_set") {
+                if (ok) {
+                    var level = parseInt(message)
+                    if (!isNaN(level) && level >= 0 && level <= 9) {
+                        root.updatingFlashlight = true
+                        root.flashlightLevel = level
+                        flashlightSlider.value = level
+                        flashlightNumber.text = String(level)
+                        root.updatingFlashlight = false
+                    }
+                    flashlightResult.text = i18n.tr("Flashlight brightness: %1 / 9").arg(root.flashlightLevel)
+                    flashlightResult.color = UbuntuColors.green
+                } else {
+                    flashlightResult.text = i18n.tr("Flashlight control failed: %1").arg(message)
+                    flashlightResult.color = UbuntuColors.red
+                }
+                flashlightResult.visible = true
             } else if (action.indexOf("reboot") === 0 || action === "power_off") {
                 powerResult.text = ok ? message : i18n.tr("Power request failed: %1").arg(message)
                 powerResult.color = ok ? UbuntuColors.green : UbuntuColors.red
@@ -230,6 +250,69 @@ MainView {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     visible: false
+                }
+
+                Label {
+                    text: i18n.tr("Flashlight")
+                    fontSize: "large"
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: i18n.tr("MT6360 torch brightness. 0 turns the flashlight off; 1–9 adjusts brightness.")
+                }
+
+                Slider {
+                    id: flashlightSlider
+                    width: parent.width
+                    minimumValue: 0
+                    maximumValue: 9
+                    stepSize: 1
+                    value: root.flashlightLevel
+                    onValueChanged: {
+                        if (!root.updatingFlashlight)
+                            bridge.flashlightSet(Math.round(value))
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    TextField {
+                        id: flashlightNumber
+                        width: parent.width - flashlightSetButton.width - units.gu(1)
+                        text: String(root.flashlightLevel)
+                        placeholderText: i18n.tr("Brightness (0–9)")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: 0; top: 9 }
+                    }
+
+                    Button {
+                        id: flashlightSetButton
+                        text: i18n.tr("Set")
+                        enabled: bridge.bridgeAvailable
+                        onClicked: {
+                            var level = parseInt(flashlightNumber.text)
+                            if (!isNaN(level) && level >= 0 && level <= 9)
+                                bridge.flashlightSet(level)
+                        }
+                    }
+                }
+
+                Label {
+                    id: flashlightResult
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: false
+                }
+
+                Button {
+                    text: i18n.tr("Refresh flashlight")
+                    width: parent.width
+                    enabled: bridge.bridgeAvailable
+                    onClicked: bridge.flashlightStatus()
                 }
 
                 Label {
